@@ -4,71 +4,55 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:IToolkit.App.ViewModels"
-             xmlns:views="clr-namespace:IToolkit.App.Views"
-             xmlns:converters="clr-namespace:IToolkit.App.Converters"
              d:DataContext="{d:DesignInstance Type=vm:OfficeOutlookViewModel}"
              mc:Ignorable="d"
              HorizontalContentAlignment="Stretch"
              VerticalContentAlignment="Stretch">
-    <UserControl.Resources>
-        <converters:BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
-    </UserControl.Resources>
 
     <Grid Margin="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-        <!-- Structured 2-Tab Sub-Views (Automated New Default PST & Per-User Actions Integrated in User Edit Popup) -->
-        <TabControl Style="{StaticResource FluentTabControlStyle}" Margin="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <TabControl HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
             <!-- Tab 1: Click-to-Run & App Quick Repairs -->
             <TabItem Header="Click-to-Run &amp; App Quick Repairs">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="0,8,0,16">
-                        <!-- Office Suite & Click-to-Run Maintenance Card -->
-                        <Border Style="{StaticResource FluentCardStyle}">
+                    <StackPanel Margin="0,8,0,12">
+                        <GroupBox Header="Office Suite &amp; Click-to-Run Maintenance" Margin="0,0,0,8">
                             <StackPanel>
-                                <TextBlock Text="Office Suite &amp; Click-to-Run Maintenance" Style="{StaticResource FluentSectionTitleStyle}" />
-
-                                <WrapPanel Margin="0,0,0,12">
+                                <WrapPanel Margin="0,0,0,10">
                                     <CheckBox Content="Online C2R Repair (Full)" IsChecked="{Binding UseOnlineC2RRepair, Mode=TwoWay}"
-                                              Margin="0,0,20,0" FontSize="12" />
-                                    <CheckBox Content="Disable Hardware Acceleration" IsChecked="{Binding DisableHardwareAcceleration, Mode=TwoWay}"
-                                              FontSize="12" />
+                                              Margin="0,0,16,0" />
+                                    <CheckBox Content="Disable Hardware Acceleration" IsChecked="{Binding DisableHardwareAcceleration, Mode=TwoWay}" />
                                 </WrapPanel>
 
                                 <WrapPanel Margin="0,0,0,8">
                                     <Button Content="Run Click-to-Run Repair" Command="{Binding RepairC2RCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Style="{DynamicResource AccentButtonStyle}"
-                                            Padding="14,7" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
                                     <Button Content="Repair C2R Service" Command="{Binding RepairC2RServiceCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
                                     <Button Content="Reset WAM Identity" Command="{Binding ResetOfficeIdentityCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
                                     <Button Content="Apply HW Acceleration" Command="{Binding ToggleHardwareAccelerationCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
                                     <Button Content="Close Office Apps" Command="{Binding TerminateOfficeProcessesCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
                                     <Button Content="Scrub Office Suite" Command="{Binding ScrubOfficeSuiteCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
                                 </WrapPanel>
 
-                                <TextBlock Text="{Binding LastOfficeSummary, StringFormat='Office Status: {0}'}" Style="{StaticResource FluentCaptionStyle}" />
+                                <TextBlock Text="{Binding LastOfficeSummary, StringFormat='Office Status: {0}'}" FontSize="11" Opacity="0.75" />
                             </StackPanel>
-                        </Border>
+                        </GroupBox>
 
-                        <!-- Application Quick Repairs Card -->
-                        <Border Style="{StaticResource FluentCardStyle}">
-                            <StackPanel>
-                                <TextBlock Text="Application Quick Repairs (Word, Excel, PowerPoint)" Style="{StaticResource FluentSectionTitleStyle}" />
-
-                                <WrapPanel>
-                                    <Button Content="Word Quick Repair" Command="{Binding WordQuickRepairCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,0" />
-                                    <Button Content="Excel Quick Repair" Command="{Binding ExcelQuickRepairCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,0" />
-                                    <Button Content="PowerPoint Quick Repair" Command="{Binding PowerPointQuickRepairCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
+                        <GroupBox Header="Application Quick Repairs (Word, Excel, PowerPoint)">
+                            <WrapPanel>
+                                <Button Content="Word Quick Repair" Command="{Binding WordQuickRepairCommand}"
+                                        IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,0" />
+                                <Button Content="Excel Quick Repair" Command="{Binding ExcelQuickRepairCommand}"
+                                        IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,0" />
+                                <Button Content="PowerPoint Quick Repair" Command="{Binding PowerPointQuickRepairCommand}"
+                                        IsEnabled="{Binding IsNotBusy}" />
+                            </WrapPanel>
+                        </GroupBox>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -77,24 +61,21 @@
             <TabItem Header="Outlook MAPI Data Files">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="0,8,0,16">
-                        <Border Style="{StaticResource FluentCardStyle}">
+                    <StackPanel Margin="0,8,0,12">
+                        <GroupBox Header="Outlook Email Users &amp; MAPI Data Files (PST / OST)">
                             <StackPanel>
-                                <TextBlock Text="Outlook Email Users &amp; MAPI Data Files (PST / OST)" Style="{StaticResource FluentSectionTitleStyle}" />
-
-                                <WrapPanel Margin="0,0,0,12">
+                                <WrapPanel Margin="0,0,0,10">
                                     <Button Content="Refresh Data Files" Command="{Binding DiscoverDataFilesCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
                                     <Button Content="Expand Limits to 100 GB" Command="{Binding Expand100GBCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
                                     <Button Content="Edit Selected User" Command="{Binding OpenUserEditPopupCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Style="{DynamicResource AccentButtonStyle}"
-                                            Padding="14,7" Margin="0,0,8,6"
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6"
                                             ToolTip="Open dedicated popup to manage PST/OST, relocate, backup, or run New Default PST pipeline for the selected user" />
                                 </WrapPanel>
 
                                 <DataGrid ItemsSource="{Binding DataFiles}" SelectedItem="{Binding SelectedDataFile, Mode=TwoWay}"
-                                          AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" MinHeight="220" Margin="0,0,0,12">
+                                          AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" MinHeight="220" Margin="0,0,0,10">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Email User / Store" Binding="{Binding DisplayName}" Width="170" />
                                         <DataGridTextColumn Header="Profile" Binding="{Binding ProfileName}" Width="90" />
@@ -106,99 +87,90 @@
                                                 <DataTemplate>
                                                     <Button Content="Manage Store"
                                                             Command="{Binding DataContext.OpenUserEditPopupForItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}"
-                                                            Padding="10,4" Margin="2" />
+                                                            CommandParameter="{Binding}" Margin="2" />
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
                                     </DataGrid.Columns>
                                 </DataGrid>
 
-                                <TextBlock Text="{Binding LastOutlookSummary, StringFormat='Outlook Status: {0}'}" Style="{StaticResource FluentCaptionStyle}" />
+                                <TextBlock Text="{Binding LastOutlookSummary, StringFormat='Outlook Status: {0}'}" FontSize="11" Opacity="0.75" />
                             </StackPanel>
-                        </Border>
+                        </GroupBox>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
         </TabControl>
 
-        <!-- Per-Email-User Modal Popup Overlay -->
-        <Border Background="#B30F172A"
+        <!-- Per-Email-User Modal Overlay -->
+        <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
                 Visibility="{Binding IsUserEditPopupOpen, Converter={StaticResource BoolToVisConverter}}"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
                 Padding="12">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                <Border Style="{StaticResource FluentCardStyle}" VerticalAlignment="Top">
-                    <StackPanel>
-                        <!-- Popup Header & Selected User Context -->
-                        <DockPanel Margin="0,0,0,10">
-                            <Button DockPanel.Dock="Right" Content="Close Popup"
-                                    Command="{Binding CloseUserEditPopupCommand}"
-                                    Padding="12,5" VerticalAlignment="Top" />
-                            <StackPanel>
-                                <TextBlock Text="Edit Email User &amp; MAPI Mailbox Operations" Style="{StaticResource FluentSectionTitleStyle}" Margin="0,0,0,2" />
-                                <TextBlock Text="{Binding EditingUserHeaderSummary}" FontWeight="SemiBold" FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,2" />
-                                <TextBlock Text="{Binding EditingUserFilePath, StringFormat='User Store File: {0}'}"
-                                           Style="{StaticResource FluentCaptionStyle}" TextTrimming="CharacterEllipsis"
-                                           ToolTip="{Binding EditingUserFilePath}" />
-                            </StackPanel>
-                        </DockPanel>
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="Close Popup"
+                                Command="{Binding CloseUserEditPopupCommand}" VerticalAlignment="Top" />
+                        <StackPanel>
+                            <TextBlock Text="Edit Email User &amp; MAPI Mailbox Operations" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,2" />
+                            <TextBlock Text="{Binding EditingUserHeaderSummary}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                            <TextBlock Text="{Binding EditingUserFilePath, StringFormat='User Store File: {0}'}"
+                                       FontSize="11" Opacity="0.75" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding EditingUserFilePath}" />
+                        </StackPanel>
+                    </DockPanel>
 
-                        <!-- 1. User Mailbox Repair & Compaction -->
-                        <TextBlock Text="Mailbox Maintenance &amp; Compaction (Selected User)" FontWeight="SemiBold" FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-                        <WrapPanel Margin="0,0,0,12">
+                    <GroupBox Header="Mailbox Maintenance &amp; Compaction (Selected User)" Margin="0,0,0,8">
+                        <WrapPanel>
                             <Button Content="Quick Mail &amp; Cache Repair" Command="{Binding QuickMailRepairCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Style="{DynamicResource AccentButtonStyle}"
-                                    Padding="14,7" Margin="0,0,8,6" />
+                                    IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,0" />
                             <Button Content="Compact Selected PST" Command="{Binding CompactSelectedPstCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Padding="14,7" Margin="0,0,8,6" />
+                                    IsEnabled="{Binding IsNotBusy}" />
                         </WrapPanel>
+                    </GroupBox>
 
-                        <!-- 2. Automated New Default PST Pipeline (Scoped to Selected User) -->
-                        <TextBlock Text="Automated New Default PST Pipeline (Selected User)" FontWeight="SemiBold" FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" MinWidth="150" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Source PST Path:" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="12" Margin="0,0,12,0" />
-                            <TextBox Grid.Column="1" Text="{Binding SourcePstPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                            <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseSourcePstCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Padding="12,5"
-                                    ToolTip="Select source PST file for this user" />
-                        </Grid>
+                    <GroupBox Header="Automated New Default PST Pipeline (Selected User)" Margin="0,0,0,8">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="150" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Source PST Path:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBox Grid.Column="1" Text="{Binding SourcePstPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                                <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseSourcePstCommand}"
+                                        IsEnabled="{Binding IsNotBusy}" ToolTip="Select source PST file for this user" />
+                            </Grid>
 
-                        <Grid Margin="0,0,0,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" MinWidth="150" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Target PST Path:" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="12" Margin="0,0,12,0" />
-                            <TextBox Grid.Column="1" Text="{Binding TargetPstPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                            <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseTargetPstCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Padding="12,5" Margin="0,0,6,0"
-                                    ToolTip="Select target PST destination file for this user" />
-                            <Button Grid.Column="3" Content="Create &amp; Set Default PST Pipeline" Command="{Binding CreateAndSetDefaultPstCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Style="{DynamicResource AccentButtonStyle}"
-                                    Padding="12,5" />
-                        </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="150" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Target PST Path:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBox Grid.Column="1" Text="{Binding TargetPstPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                                <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseTargetPstCommand}"
+                                        IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,0"
+                                        ToolTip="Select target PST destination file for this user" />
+                                <Button Grid.Column="3" Content="Create &amp; Set Default PST Pipeline" Command="{Binding CreateAndSetDefaultPstCommand}"
+                                        IsEnabled="{Binding IsNotBusy}" />
+                            </Grid>
+                        </StackPanel>
+                    </GroupBox>
 
-                        <!-- 3. Relocate User MAPI Data File -->
-                        <TextBlock Text="Relocate MAPI Data File (Selected User)" FontWeight="SemiBold" FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-                        <Grid Margin="0,0,0,12">
+                    <GroupBox Header="Relocate MAPI Data File (Selected User)" Margin="0,0,0,8">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="150" />
                                 <ColumnDefinition Width="*" />
@@ -206,24 +178,20 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Relocation Destination:" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="12" Margin="0,0,12,0" />
+                            <TextBlock Grid.Column="0" Text="Relocation Destination:" VerticalAlignment="Center" Margin="0,0,10,0" />
                             <TextBox Grid.Column="1" Text="{Binding RelocationDestinationDir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      VerticalContentAlignment="Center" Margin="0,0,8,0" />
                             <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseRelocationDirCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Padding="12,5" Margin="0,0,6,0"
-                                    ToolTip="Select relocation destination folder" />
+                                    IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,0" ToolTip="Select relocation destination folder" />
                             <Button Grid.Column="3" Content="Open Folder" Command="{Binding OpenRelocationDirCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Padding="12,5" Margin="0,0,6,0"
-                                    ToolTip="Open destination folder in Explorer" />
+                                    IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,0" ToolTip="Open destination folder in Explorer" />
                             <Button Grid.Column="4" Content="Relocate Selected PST" Command="{Binding RelocateSelectedPstCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Style="{DynamicResource AccentButtonStyle}" Padding="12,5" />
+                                    IsEnabled="{Binding IsNotBusy}" />
                         </Grid>
+                    </GroupBox>
 
-                        <!-- 4. Backup User MAPI Data File -->
-                        <TextBlock Text="Backup MAPI Data File (Selected User)" FontWeight="SemiBold" FontSize="13"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,6" />
-                        <Grid Margin="0,0,0,12">
+                    <GroupBox Header="Backup MAPI Data File (Selected User)" Margin="0,0,0,8">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="150" />
                                 <ColumnDefinition Width="*" />
@@ -231,23 +199,20 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Backup Directory:" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="12" Margin="0,0,12,0" />
+                            <TextBlock Grid.Column="0" Text="Backup Directory:" VerticalAlignment="Center" Margin="0,0,10,0" />
                             <TextBox Grid.Column="1" Text="{Binding BackupDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      VerticalContentAlignment="Center" Margin="0,0,8,0" />
                             <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseBackupDirCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Padding="12,5" Margin="0,0,6,0"
-                                    ToolTip="Select backup destination folder" />
+                                    IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,0" ToolTip="Select backup destination folder" />
                             <Button Grid.Column="3" Content="Open Folder" Command="{Binding OpenBackupDirCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Padding="12,5" Margin="0,0,6,0"
-                                    ToolTip="Open backup folder in Explorer" />
+                                    IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,0" ToolTip="Open backup folder in Explorer" />
                             <Button Grid.Column="4" Content="Backup Selected PST" Command="{Binding BackupSelectedPstCommand}"
-                                    IsEnabled="{Binding IsNotBusy}" Padding="12,5" />
+                                    IsEnabled="{Binding IsNotBusy}" />
                         </Grid>
+                    </GroupBox>
 
-                        <TextBlock Text="{Binding LastOutlookSummary, StringFormat='User Operation Status: {0}'}" Style="{StaticResource FluentCaptionStyle}" />
-                    </StackPanel>
-                </Border>
+                    <TextBlock Text="{Binding LastOutlookSummary, StringFormat='User Operation Status: {0}'}" FontSize="11" Opacity="0.75" />
+                </StackPanel>
             </ScrollViewer>
         </Border>
     </Grid>

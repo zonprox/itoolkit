@@ -18,6 +18,14 @@ ORIGINAL_REQUEST.md
 .continue-here.md
 *.handoff.md
 .planning/
+docs/TEST_INFRA.md
+docs/TEST_READY.md
+
+# --- Temporary / Generated Swarm & Scratch Tests ------------------------------
+*Challenger*Tests.cs
+*Empirical*Tests.cs
+*Adversarial*Tests.cs
+Milestone*Tests.cs
 
 # --- Execution Logs & Registry Backup Artifacts -------------------------------
 Logs/*.log

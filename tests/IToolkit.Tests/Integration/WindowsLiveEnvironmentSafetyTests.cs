@@ -1347,7 +1347,7 @@ public class WindowsLiveEnvironmentSafetyTests : IDisposable
         // 3. Sandboxed 8-app catalog: Winget-first, Winget-fallback to DirectDownload, and UniKey ZIP ArchiveExtract
         var appInstaller = new AppInstallerService(safeProc, sandboxFs, sandboxReg, lockGuard, sandboxNet, _realLogger);
         var catalog = appInstaller.GetCatalog();
-        Assert.Equal(8, catalog.Count);
+        Assert.Equal(10, catalog.Count);
 
         // Prepare a real ZIP archive for UniKey extraction test
         string dummyUniKeyZipSource = Path.Combine(_sandboxDir, "UniKeyZipBuild");
@@ -1358,7 +1358,8 @@ public class WindowsLiveEnvironmentSafetyTests : IDisposable
 
         sandboxNet.CustomDownloadFileHandler = (url, dst) =>
         {
-            if (url.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            if (url.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                url.Contains("unikey.org", StringComparison.OrdinalIgnoreCase))
             {
                 sandboxFs.CopyFile(prebuiltZip, dst, overwrite: true);
                 return true;

@@ -6,32 +6,21 @@
              xmlns:vm="clr-namespace:IToolkit.App.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:ManageLocalAccountViewModel}"
-             MinWidth="480" MaxWidth="580">
-    <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="8"
-            Padding="20">
-        <StackPanel>
+             HorizontalContentAlignment="Stretch"
+             VerticalContentAlignment="Stretch">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="12">
             <!-- Header -->
-            <Grid Margin="0,0,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="Manage Local User Account" Style="{StaticResource FluentSectionTitleStyle}" FontSize="15" />
-                    <TextBlock Text="{Binding Username, StringFormat='Account: {0}'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,2,0,0" />
+            <DockPanel Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Content="Close" Command="{Binding CloseCommand}" VerticalAlignment="Top" />
+                <StackPanel>
+                    <TextBlock Text="Manage Local User Account" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="{Binding Username, StringFormat='Account: {0}'}" FontWeight="SemiBold" Opacity="0.8" Margin="0,2,0,0" />
                 </StackPanel>
-                <Button Grid.Column="1" Content="X" Command="{Binding CloseCommand}"
-                        Width="28" Height="28" Padding="0" VerticalAlignment="Top" HorizontalAlignment="Right" />
-            </Grid>
+            </DockPanel>
 
-            <!-- Account Details Card -->
-            <Border Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,14">
+            <!-- Account Details -->
+            <GroupBox Header="Account Details" Margin="0,0,0,8">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -47,85 +36,82 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Username:" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Username}" FontSize="12" />
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Username:" FontWeight="SemiBold" Opacity="0.75" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Username}" />
 
-                    <TextBlock Grid.Row="0" Grid.Column="2" Text="SID:" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Grid.Row="0" Grid.Column="3" Text="{Binding Sid}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="SID:" FontWeight="SemiBold" Opacity="0.75" />
+                    <TextBlock Grid.Row="0" Grid.Column="3" Text="{Binding Sid}" TextTrimming="CharacterEllipsis" />
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Enabled:" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding IsEnabled}" FontSize="12" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Enabled:" FontWeight="SemiBold" Opacity="0.75" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding IsEnabled}" />
 
-                    <TextBlock Grid.Row="2" Grid.Column="2" Text="Locked:" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Grid.Row="2" Grid.Column="3" Text="{Binding IsLocked}" FontSize="12" />
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="Locked:" FontWeight="SemiBold" Opacity="0.75" />
+                    <TextBlock Grid.Row="2" Grid.Column="3" Text="{Binding IsLocked}" />
 
-                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Admin:" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding IsAdmin}" FontSize="12" />
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Admin:" FontWeight="SemiBold" Opacity="0.75" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding IsAdmin}" />
 
-                    <TextBlock Grid.Row="4" Grid.Column="2" Text="Built-in Admin:" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Grid.Row="4" Grid.Column="3" Text="{Binding IsBuiltInAdmin}" FontSize="12" />
+                    <TextBlock Grid.Row="4" Grid.Column="2" Text="Built-in Admin:" FontWeight="SemiBold" Opacity="0.75" />
+                    <TextBlock Grid.Row="4" Grid.Column="3" Text="{Binding IsBuiltInAdmin}" />
                 </Grid>
-            </Border>
+            </GroupBox>
 
-            <!-- Quick Account Controls -->
-            <TextBlock Text="Account Controls" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,8" />
-            <WrapPanel Margin="0,0,0,14">
-                <Button Content="Unlock Account" Command="{Binding UnlockCommand}"
-                        IsEnabled="{Binding IsNotBusy}" Padding="12,6" Margin="0,0,8,6" />
-                <Button Content="Toggle Enabled" Command="{Binding ToggleEnabledCommand}"
-                        IsEnabled="{Binding IsNotBusy}" Padding="12,6" Margin="0,0,8,6" />
-            </WrapPanel>
+            <!-- Account Controls -->
+            <GroupBox Header="Account Controls" Margin="0,0,0,8">
+                <WrapPanel>
+                    <Button Content="Unlock Account" Command="{Binding UnlockCommand}"
+                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,0" />
+                    <Button Content="Toggle Enabled" Command="{Binding ToggleEnabledCommand}"
+                            IsEnabled="{Binding IsNotBusy}" />
+                </WrapPanel>
+            </GroupBox>
 
             <!-- Reset Password -->
-            <TextBlock Text="Reset User Password" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6" />
-            <Grid Margin="0,0,0,14">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox Grid.Column="0" Text="{Binding NewPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                <Button Grid.Column="1" Content="Reset Password" Command="{Binding ResetPasswordCommand}"
-                        IsEnabled="{Binding IsNotBusy}" Padding="12,6" />
-            </Grid>
+            <GroupBox Header="Reset User Password" Margin="0,0,0,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding NewPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                    <Button Grid.Column="1" Content="Reset Password" Command="{Binding ResetPasswordCommand}"
+                            IsEnabled="{Binding IsNotBusy}" />
+                </Grid>
+            </GroupBox>
 
-            <!-- Backup Profile -->
-            <TextBlock Text="Profile Backup" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6" />
-            <Grid Margin="0,0,0,14">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox Grid.Column="0" Text="{Binding BackupDestinationDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseBackupDestinationCommand}"
-                        IsEnabled="{Binding IsNotBusy}" Padding="10,6" Margin="0,0,8,0" />
-                <Button Grid.Column="2" Content="Backup Profile" Command="{Binding BackupUserCommand}"
-                        IsEnabled="{Binding IsNotBusy}" Style="{DynamicResource AccentButtonStyle}" Padding="12,6" />
-            </Grid>
+            <!-- Profile Backup -->
+            <GroupBox Header="Profile Backup" Margin="0,0,0,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding BackupDestinationDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                    <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseBackupDestinationCommand}"
+                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,0" />
+                    <Button Grid.Column="2" Content="Backup Profile" Command="{Binding BackupUserCommand}"
+                            IsEnabled="{Binding IsNotBusy}" />
+                </Grid>
+            </GroupBox>
 
             <!-- Danger Zone -->
-            <TextBlock Text="Danger Zone" FontWeight="SemiBold" FontSize="12" Foreground="#DC2626" Margin="0,0,0,6" />
-            <Border BorderBrush="#FCA5A5" BorderThickness="1" Background="#FEF2F2" CornerRadius="6" Padding="10" Margin="0,0,0,14">
+            <GroupBox Header="Danger Zone" Margin="0,0,0,8">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Permanently delete this local user account from the Windows SAM database."
-                               TextWrapping="Wrap" VerticalAlignment="Center" FontSize="11" Foreground="#991B1B" Margin="0,0,8,0" />
+                               TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <Button Grid.Column="1" Content="Remove Account" Command="{Binding RemoveAccountCommand}"
-                            IsEnabled="{Binding IsNotBusy}" Background="#DC2626" Foreground="#FFFFFF" BorderBrush="#B91C1C"
-                            FontWeight="SemiBold" Padding="12,6" />
+                            IsEnabled="{Binding IsNotBusy}" />
                 </Grid>
-            </Border>
+            </GroupBox>
 
-            <!-- Status message -->
-            <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource FluentCaptionStyle}" Margin="0,0,0,12" TextWrapping="Wrap" />
-
-            <!-- Footer Buttons -->
-            <Button Content="Close" Command="{Binding CloseCommand}" HorizontalAlignment="Right" Padding="18,6" />
+            <TextBlock Text="{Binding StatusMessage}" FontSize="11" Opacity="0.75" TextWrapping="Wrap" />
         </StackPanel>
-    </Border>
+    </ScrollViewer>
 </UserControl>

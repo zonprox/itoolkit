@@ -101,7 +101,15 @@ public class MainViewModel : ViewModelBase
     public string CurrentPillarName
     {
         get => _currentPillarName;
-        set => SetProperty(ref _currentPillarName, value);
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value) || string.Equals(_currentPillarName, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            NavigateToPillar(value);
+        }
     }
 
     public bool IsNavRailExpanded
@@ -216,8 +224,8 @@ public class MainViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(pillarName)) return;
 
-        string previousPillar = CurrentPillarName;
-        CurrentPillarName = pillarName;
+        string previousPillar = _currentPillarName;
+        SetProperty(ref _currentPillarName, pillarName, nameof(CurrentPillarName));
         CurrentPageViewModel = pillarName switch
         {
             "Dashboard" => _dashboardViewModel,
@@ -230,6 +238,6 @@ public class MainViewModel : ViewModelBase
             _ => _dashboardViewModel
         };
 
-        Logger?.LogInfo(nameof(MainViewModel), $"Navigated from tab '{previousPillar}' to '{CurrentPillarName}'.");
+        Logger?.LogInfo(nameof(MainViewModel), $"Navigated from tab '{previousPillar}' to '{_currentPillarName}'.");
     }
 }

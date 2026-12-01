@@ -32,50 +32,18 @@ public class XamlArchitectureAndBindingsTests
     }
 
     [Fact]
-    public void AppXaml_DefinesFluentTabStyles()
+    public void AppXaml_UsesPureNativeFluentTheme_WithZeroCustomStyles()
     {
         string path = Path.Combine(SolutionRoot, "src", "IToolkit.App", "App.xaml");
         Assert.True(File.Exists(path));
 
         string xaml = File.ReadAllText(path);
-        Assert.Contains("x:Key=\"FluentTabControlStyle\"", xaml);
-        Assert.Contains("x:Key=\"FluentTabItemStyle\"", xaml);
-        Assert.Contains("TargetType=\"TabControl\"", xaml);
-        Assert.Contains("TargetType=\"TabItem\"", xaml);
-        Assert.Contains("SelectionIndicator", xaml);
-
         XDocument doc = XDocument.Parse(xaml);
-        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
 
-        // Verify FluentTabControlStyle defines stretch content alignment setters
-        var tabControlStyle = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Style" && (string?)d.Attribute(x + "Key") == "FluentTabControlStyle");
-        Assert.NotNull(tabControlStyle);
-        var hAlignSetter = tabControlStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "HorizontalContentAlignment");
-        Assert.NotNull(hAlignSetter);
-        Assert.Equal("Stretch", (string?)hAlignSetter.Attribute("Value"));
-        var vAlignSetter = tabControlStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "VerticalContentAlignment");
-        Assert.NotNull(vAlignSetter);
-        Assert.Equal("Stretch", (string?)vAlignSetter.Attribute("Value"));
-
-        // Verify TabPanel is left-aligned in AST
-        var tabPanel = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "TabPanel" && (string?)d.Attribute("IsItemsHost") == "True");
-        Assert.NotNull(tabPanel);
-        Assert.Equal("Left", (string?)tabPanel.Attribute("HorizontalAlignment"));
-
-        // Verify PART_SelectedContentHost binds directly to template content alignment
-        var contentHost = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "ContentPresenter" && (string?)d.Attribute(x + "Name") == "PART_SelectedContentHost");
-        Assert.NotNull(contentHost);
-        Assert.Equal("{TemplateBinding HorizontalContentAlignment}", (string?)contentHost.Attribute("HorizontalAlignment"));
-        Assert.Equal("{TemplateBinding VerticalContentAlignment}", (string?)contentHost.Attribute("VerticalAlignment"));
-
-        // Verify default styles for TabControl and TabItem are defined and based on Fluent styles
-        var defaultTabControlStyle = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Style" && (string?)d.Attribute("TargetType") == "TabControl" && d.Attribute(x + "Key") == null);
-        Assert.NotNull(defaultTabControlStyle);
-        Assert.Equal("{StaticResource FluentTabControlStyle}", (string?)defaultTabControlStyle.Attribute("BasedOn"));
-
-        var defaultTabItemStyle = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Style" && (string?)d.Attribute("TargetType") == "TabItem" && d.Attribute(x + "Key") == null);
-        Assert.NotNull(defaultTabItemStyle);
-        Assert.Equal("{StaticResource FluentTabItemStyle}", (string?)defaultTabItemStyle.Attribute("BasedOn"));
+        Assert.Equal("System", (string?)doc.Root?.Attribute("ThemeMode"));
+        Assert.DoesNotContain(doc.Descendants(), d => d.Name.LocalName == "Style");
+        Assert.DoesNotContain(doc.Descendants(), d => d.Name.LocalName == "ControlTemplate");
+        Assert.DoesNotContain(doc.Descendants(), d => d.Name.LocalName == "SolidColorBrush");
     }
 
     [Fact]
@@ -254,17 +222,19 @@ public class XamlArchitectureAndBindingsTests
         XDocument doc = XDocument.Parse(xaml);
 
         // Verify 3 tabs
-        Assert.Contains("Header=\"Enterprise 8-App Catalog\"", xaml);
+        Assert.Contains("Header=\"Enterprise App Catalog\"", xaml);
         Assert.Contains("Header=\"Default App Associations &amp; Winget Subsystem\"", xaml);
         Assert.Contains("Header=\"Verified Debloat &amp; Tweaking Suites\"", xaml);
 
         // Verify inner ScrollViewers
-        Assert.True(xaml.IndexOf("<ScrollViewer", xaml.IndexOf("Enterprise 8-App Catalog", StringComparison.Ordinal), StringComparison.Ordinal) > 0);
+        Assert.True(xaml.IndexOf("<ScrollViewer", xaml.IndexOf("Enterprise App Catalog", StringComparison.Ordinal), StringComparison.Ordinal) > 0);
         Assert.True(xaml.IndexOf("<ScrollViewer", xaml.IndexOf("Default App Associations &amp; Winget Subsystem", StringComparison.Ordinal), StringComparison.Ordinal) > 0);
         Assert.True(xaml.IndexOf("<ScrollViewer", xaml.IndexOf("Verified Debloat &amp; Tweaking Suites", StringComparison.Ordinal), StringComparison.Ordinal) > 0);
 
         // Verify required bindings
-        Assert.Contains("CatalogApps", xaml);
+        Assert.Contains("CatalogSearchQuery", xaml);
+        Assert.Contains("ClearCatalogSearchCommand", xaml);
+        Assert.Contains("FilteredCatalogApps", xaml);
         Assert.Contains("SelectAllCommand", xaml);
         Assert.Contains("DeselectAllCommand", xaml);
         Assert.Contains("BatchInstallCommand", xaml);
@@ -339,7 +309,7 @@ public class XamlArchitectureAndBindingsTests
     }
 
     [Fact]
-    public void MainWindow_SlimNavigationRail_EnforcesCompactDimensionsAndSingleLineItems()
+    public void MainWindow_RightSidebarNavigation_UsesNativeListBoxWithZeroCustomStyles()
     {
         string path = Path.Combine(SolutionRoot, "src", "IToolkit.App", "MainWindow.xaml");
         Assert.True(File.Exists(path));
@@ -347,22 +317,28 @@ public class XamlArchitectureAndBindingsTests
         string xaml = File.ReadAllText(path);
         XDocument doc = XDocument.Parse(xaml);
 
-        // Verify left navigation rail column width <= 185 and >= 160
+        // Verify zero custom styles or control templates in MainWindow
+        Assert.DoesNotContain(doc.Descendants(), d => d.Name.LocalName == "Style");
+        Assert.DoesNotContain(doc.Descendants(), d => d.Name.LocalName == "ControlTemplate");
+
+        // Verify right navigation sidebar column width <= 185 and >= 160
         var colDef = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "ColumnDefinition" && (string?)d.Attribute("Width") != "*");
         Assert.NotNull(colDef);
         double railWidth = double.Parse(colDef.Attribute("Width")!.Value);
-        Assert.True(railWidth <= 185 && railWidth >= 160, $"Left navigation rail column width ({railWidth}) must be between 160 and 185");
+        Assert.True(railWidth <= 185 && railWidth >= 160, $"Right sidebar column width ({railWidth}) must be between 160 and 185");
 
-        // Verify navigation RadioButtons for the pillars
-        var navRadios = doc.Descendants().Where(d => d.Name.LocalName == "RadioButton" && (string?)d.Attribute("GroupName") == "PillarNav").ToList();
-        Assert.True(navRadios.Count is 6 or 7, $"Pillar navigation RadioButtons count ({navRadios.Count}) must be 6 or 7");
-
-        // Verify each navigation RadioButton has single-line label (exactly 1 TextBlock, no secondary description TextBlock)
-        foreach (var radio in navRadios)
-        {
-            var textBlocks = radio.Descendants().Where(d => d.Name.LocalName == "TextBlock").ToList();
-            Assert.True(textBlocks.Count == 1, $"Pillar nav RadioButton must contain exactly 1 TextBlock (single-line label), but found {textBlocks.Count}");
-        }
+        // Verify native ListBox navigation items for all 7 pillars
+        var navListBox = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "ListBox");
+        Assert.NotNull(navListBox);
+        var navItems = navListBox.Elements().Where(e => e.Name.LocalName == "ListBoxItem").ToList();
+        Assert.Equal(7, navItems.Count);
+        Assert.Contains(navItems, i => (string?)i.Attribute("Tag") == "Dashboard");
+        Assert.Contains(navItems, i => (string?)i.Attribute("Tag") == "SystemHealth");
+        Assert.Contains(navItems, i => (string?)i.Attribute("Tag") == "OfficeOutlook");
+        Assert.Contains(navItems, i => (string?)i.Attribute("Tag") == "Connectivity");
+        Assert.Contains(navItems, i => (string?)i.Attribute("Tag") == "IdentityBackup");
+        Assert.Contains(navItems, i => (string?)i.Attribute("Tag") == "AppManagement");
+        Assert.Contains(navItems, i => (string?)i.Attribute("Tag") == "SoftwareOptimization");
     }
 
     [Fact]
@@ -417,54 +393,17 @@ public class XamlArchitectureAndBindingsTests
     }
 
     [Fact]
-    public void AppXaml_CompactStyleConstraints_Enforced()
+    public void AppXaml_HasZeroCustomStyleDefinitions()
     {
         string path = Path.Combine(SolutionRoot, "src", "IToolkit.App", "App.xaml");
         Assert.True(File.Exists(path));
 
         string xaml = File.ReadAllText(path);
-        XDocument doc = XDocument.Parse(xaml);
-
-        // FluentCardStyle Padding <= 12 and Margin bottom <= 8
-        var cardStyle = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Style" && (string?)d.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml")) == "FluentCardStyle");
-        Assert.NotNull(cardStyle);
-
-        var cardPaddingSetter = cardStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Padding");
-        Assert.NotNull(cardPaddingSetter);
-        string cardPadVal = cardPaddingSetter.Attribute("Value")!.Value.Trim();
-        string[] padParts = cardPadVal.Split(',');
-        double maxCardPad = padParts.Select(double.Parse).Max();
-        Assert.True(maxCardPad <= 12, $"FluentCardStyle Padding ({cardPadVal}) must be <= 12");
-
-        var cardMarginSetter = cardStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Margin");
-        Assert.NotNull(cardMarginSetter);
-        string cardMarginVal = cardMarginSetter.Attribute("Value")!.Value.Trim();
-        string[] marginParts = cardMarginVal.Split(',');
-        double bottomMargin = marginParts.Length switch
-        {
-            1 => double.Parse(marginParts[0]),
-            2 => double.Parse(marginParts[1]),
-            4 => double.Parse(marginParts[3]),
-            _ => throw new FormatException($"Invalid margin format: {cardMarginVal}")
-        };
-        Assert.True(bottomMargin <= 8, $"FluentCardStyle bottom margin ({bottomMargin}) must be <= 8");
-
-        // FluentTabItemStyle vertical Padding <= 6
-        var tabItemStyle = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Style" && (string?)d.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml")) == "FluentTabItemStyle");
-        Assert.NotNull(tabItemStyle);
-
-        var tabPadSetter = tabItemStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Padding");
-        Assert.NotNull(tabPadSetter);
-        string tabPadVal = tabPadSetter.Attribute("Value")!.Value.Trim();
-        string[] tabPadParts = tabPadVal.Split(',');
-        double tabVertPad = tabPadParts.Length switch
-        {
-            1 => double.Parse(tabPadParts[0]),
-            2 => double.Parse(tabPadParts[1]),
-            4 => Math.Max(double.Parse(tabPadParts[1]), double.Parse(tabPadParts[3])),
-            _ => throw new FormatException($"Invalid padding format: {tabPadVal}")
-        };
-        Assert.True(tabVertPad <= 6, $"FluentTabItemStyle vertical padding ({tabVertPad}) must be <= 6");
+        Assert.DoesNotContain("FluentCardStyle", xaml);
+        Assert.DoesNotContain("FluentTabItemStyle", xaml);
+        Assert.DoesNotContain("FluentTabControlStyle", xaml);
+        Assert.DoesNotContain("FluentButtonStyle", xaml);
+        Assert.DoesNotContain("AccentButtonStyle", xaml);
     }
 
     [Fact]
@@ -636,18 +575,18 @@ public class XamlArchitectureAndBindingsTests
         string xaml = File.ReadAllText(path);
         XDocument doc = XDocument.Parse(xaml);
 
-        // Find all card borders
-        var cardBorders = doc.Descendants().Where(d => d.Name.LocalName == "Border" &&
-            (((string?)d.Attribute("Style"))?.Contains("FluentCardStyle") == true ||
-             ((string?)d.Attribute("Background"))?.Contains("CardBackgroundFillColor") == true)).ToList();
-        Assert.NotEmpty(cardBorders);
+        // Find all native GroupBox or Fluent card Border containers
+        var sectionContainers = doc.Descendants().Where(d =>
+            d.Name.LocalName == "GroupBox" ||
+            (d.Name.LocalName == "Border" && ((string?)d.Attribute("Background"))?.Contains("CardBackgroundFillColor") == true)).ToList();
+        Assert.NotEmpty(sectionContainers);
 
-        foreach (var card in cardBorders)
+        foreach (var container in sectionContainers)
         {
-            Assert.Null(card.Attribute("Width"));
-            Assert.Null(card.Attribute("MaxWidth"));
-            var hAlign = (string?)card.Attribute("HorizontalAlignment");
-            Assert.True(hAlign == null || hAlign == "Stretch", $"Card in {viewFileName} must stretch horizontally, but was {hAlign}");
+            Assert.Null(container.Attribute("Width"));
+            Assert.Null(container.Attribute("MaxWidth"));
+            var hAlign = (string?)container.Attribute("HorizontalAlignment");
+            Assert.True(hAlign == null || hAlign == "Stretch", $"Section container in {viewFileName} must stretch horizontally, but was {hAlign}");
         }
 
         // Find all UniformGrid layouts
@@ -769,13 +708,13 @@ public class XamlArchitectureAndBindingsTests
         Assert.Equal("Stretch", contentControl.Attribute("HorizontalContentAlignment")?.Value);
         Assert.Equal("Stretch", contentControl.Attribute("VerticalContentAlignment")?.Value);
 
-        // Find the main workspace grid that splits navigation rail (Column 0, width 175) and workspace (Column 1, width *)
+        // Find the main workspace grid that splits left sidebar (Column 0, width 180) and right workspace (Column 1, width *)
         var mainWorkspaceGrid = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Grid" && d.Element(d.Name.Namespace + "Grid.ColumnDefinitions") != null);
         Assert.NotNull(mainWorkspaceGrid);
         var colDefs = mainWorkspaceGrid.Element(mainWorkspaceGrid.Name.Namespace + "Grid.ColumnDefinitions")?.Elements().ToList();
         Assert.NotNull(colDefs);
         Assert.Equal(2, colDefs.Count);
-        Assert.Equal("175", (string?)colDefs[0].Attribute("Width"));
+        Assert.Equal("185", (string?)colDefs[0].Attribute("Width"));
         Assert.Equal("*", (string?)colDefs[1].Attribute("Width"));
     }
 
@@ -922,141 +861,36 @@ public class XamlArchitectureAndBindingsTests
         Assert.True(containsConsoleElement, "ActivityLogWindow.xaml must embed an ActivityConsoleView element.");
     }
 
-    [Fact]
-    public void AppXaml_DefinesFluentButtonStyles_WithRoundedBordersAndVisualStates()
+    [Theory]
+    [InlineData("DashboardView.xaml")]
+    [InlineData("SystemHealthView.xaml")]
+    [InlineData("OfficeOutlookView.xaml")]
+    [InlineData("ConnectivityView.xaml")]
+    [InlineData("IdentityBackupView.xaml")]
+    [InlineData("SoftwareOptimizationView.xaml")]
+    [InlineData("AppManagementView.xaml")]
+    [InlineData("ActivityConsoleView.xaml")]
+    [InlineData("ActivityLogWindow.xaml")]
+    [InlineData("ManageLocalAccountDialog.xaml")]
+    [InlineData("ManageMapiStoreDialog.xaml")]
+    [InlineData("TelemetryHeaderView.xaml")]
+    public void AllViews_UsePureNativeControls_WithZeroCustomStyles(string viewFileName)
     {
-        string path = Path.Combine(SolutionRoot, "src", "IToolkit.App", "App.xaml");
-        Assert.True(File.Exists(path), $"App.xaml not found at: {path}");
+        string path = Path.Combine(SolutionRoot, "src", "IToolkit.App", "Views", viewFileName);
+        Assert.True(File.Exists(path), $"View file not found: {path}");
 
         string xaml = File.ReadAllText(path);
-        Assert.Contains("x:Key=\"FluentButtonStyle\"", xaml);
-        Assert.Contains("x:Key=\"AccentButtonStyle\"", xaml);
-        Assert.Contains("CornerRadius=\"4\"", xaml);
-
         XDocument doc = XDocument.Parse(xaml);
-        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
 
-        // 1. Verify FluentButtonStyle
-        var fluentButtonStyle = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Style" && (string?)d.Attribute(x + "Key") == "FluentButtonStyle");
-        Assert.NotNull(fluentButtonStyle);
-        Assert.Equal("Button", (string?)fluentButtonStyle.Attribute("TargetType"));
-
-        // Verify FluentButtonStyle setters
-        Assert.Equal("{x:Null}", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "FocusVisualStyle")?.Attribute("Value"));
-        Assert.Equal("{DynamicResource CardBackgroundFillColorDefaultBrush}", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Background")?.Attribute("Value"));
-        Assert.Equal("{DynamicResource TextFillColorPrimaryBrush}", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Foreground")?.Attribute("Value"));
-        Assert.Equal("{DynamicResource CardStrokeColorDefaultBrush}", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "BorderBrush")?.Attribute("Value"));
-        Assert.Equal("1", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "BorderThickness")?.Attribute("Value"));
-        Assert.Equal("12,5", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Padding")?.Attribute("Value"));
-        Assert.Equal("12", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "FontSize")?.Attribute("Value"));
-        Assert.Equal("Hand", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Cursor")?.Attribute("Value"));
-        Assert.Equal("True", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "SnapsToDevicePixels")?.Attribute("Value"));
-        Assert.Equal("Center", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "HorizontalContentAlignment")?.Attribute("Value"));
-        Assert.Equal("Center", (string?)fluentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "VerticalContentAlignment")?.Attribute("Value"));
-
-        // Verify FluentButtonStyle ContentPresenter properties
-        var defaultPresenter = fluentButtonStyle.Descendants().FirstOrDefault(d => d.Name.LocalName == "ContentPresenter" && (string?)d.Attribute(x + "Name") == "ContentPresenter");
-        Assert.NotNull(defaultPresenter);
-        Assert.Equal("False", (string?)defaultPresenter.Attribute("Focusable"));
-        Assert.Equal("True", (string?)defaultPresenter.Attribute("RecognizesAccessKey"));
-        Assert.Equal("{TemplateBinding HorizontalContentAlignment}", (string?)defaultPresenter.Attribute("HorizontalAlignment"));
-        Assert.Equal("{TemplateBinding VerticalContentAlignment}", (string?)defaultPresenter.Attribute("VerticalAlignment"));
-        Assert.Equal("{TemplateBinding SnapsToDevicePixels}", (string?)defaultPresenter.Attribute("SnapsToDevicePixels"));
-
-        // Verify FluentButtonStyle ControlTemplate and Border with CornerRadius="4"
-        var defaultBorder = fluentButtonStyle.Descendants().FirstOrDefault(d => d.Name.LocalName == "Border" && (string?)d.Attribute(x + "Name") == "ButtonBorder");
-        Assert.NotNull(defaultBorder);
-        Assert.Equal("4", (string?)defaultBorder.Attribute("CornerRadius"));
-        Assert.Equal("True", (string?)defaultBorder.Attribute("SnapsToDevicePixels"));
-        Assert.Equal("{TemplateBinding Background}", (string?)defaultBorder.Attribute("Background"));
-        Assert.Equal("{TemplateBinding BorderBrush}", (string?)defaultBorder.Attribute("BorderBrush"));
-        Assert.Equal("{TemplateBinding BorderThickness}", (string?)defaultBorder.Attribute("BorderThickness"));
-        Assert.Equal("{TemplateBinding Padding}", (string?)defaultBorder.Attribute("Padding"));
-
-        // Verify triggers for FluentButtonStyle (IsKeyboardFocused, IsMouseOver, IsPressed, IsEnabled)
-        var defaultTriggers = fluentButtonStyle.Descendants().Where(d => d.Name.LocalName == "Trigger").ToList();
-        var kbFocusTrigger = defaultTriggers.FirstOrDefault(t => (string?)t.Attribute("Property") == "IsKeyboardFocused" && (string?)t.Attribute("Value") == "True");
-        Assert.NotNull(kbFocusTrigger);
-        Assert.Contains(kbFocusTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "BorderBrush" && ((string?)s.Attribute("Value"))?.Contains("AccentFillColorDefaultBrush") == true);
-
-        var mouseOverTrigger = defaultTriggers.FirstOrDefault(t => (string?)t.Attribute("Property") == "IsMouseOver" && (string?)t.Attribute("Value") == "True");
-        Assert.NotNull(mouseOverTrigger);
-        Assert.Contains(mouseOverTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "Background" && ((string?)s.Attribute("Value"))?.Contains("SubtleFillColorSecondaryBrush") == true);
-        Assert.Contains(mouseOverTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "BorderBrush" && (string?)s.Attribute("Value") == "#CBD5E1");
-        Assert.Contains(mouseOverTrigger.Elements(), s => (string?)s.Attribute("Property") == "Foreground" && ((string?)s.Attribute("Value"))?.Contains("TextFillColorPrimaryBrush") == true);
-
-        var isPressedTrigger = defaultTriggers.FirstOrDefault(t => (string?)t.Attribute("Property") == "IsPressed" && (string?)t.Attribute("Value") == "True");
-        Assert.NotNull(isPressedTrigger);
-        Assert.Contains(isPressedTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "Background" && (string?)s.Attribute("Value") == "#E2E8F0");
-        Assert.Contains(isPressedTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "BorderBrush" && (string?)s.Attribute("Value") == "#94A3B8");
-        Assert.Contains(isPressedTrigger.Elements(), s => (string?)s.Attribute("Property") == "Foreground" && ((string?)s.Attribute("Value"))?.Contains("TextFillColorPrimaryBrush") == true);
-
-        var isEnabledTrigger = defaultTriggers.FirstOrDefault(t => (string?)t.Attribute("Property") == "IsEnabled" && (string?)t.Attribute("Value") == "False");
-        Assert.NotNull(isEnabledTrigger);
-        Assert.Contains(isEnabledTrigger.Elements(), s => (string?)s.Attribute("Property") == "Opacity" && (string?)s.Attribute("Value") == "0.5");
-
-        // 2. Verify AccentButtonStyle
-        var accentButtonStyle = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Style" && (string?)d.Attribute(x + "Key") == "AccentButtonStyle");
-        Assert.NotNull(accentButtonStyle);
-        Assert.Equal("Button", (string?)accentButtonStyle.Attribute("TargetType"));
-        Assert.Equal("{StaticResource FluentButtonStyle}", (string?)accentButtonStyle.Attribute("BasedOn"));
-
-        // Verify AccentButtonStyle setters
-        Assert.Equal("{DynamicResource AccentFillColorDefaultBrush}", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Background")?.Attribute("Value"));
-        Assert.Equal("#FFFFFF", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Foreground")?.Attribute("Value"));
-        Assert.Equal("{DynamicResource AccentTextFillColorPrimaryBrush}", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "BorderBrush")?.Attribute("Value"));
-        Assert.Equal("1", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "BorderThickness")?.Attribute("Value"));
-        Assert.Equal("SemiBold", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "FontWeight")?.Attribute("Value"));
-        Assert.Equal("Hand", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "Cursor")?.Attribute("Value"));
-        Assert.Equal("True", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "SnapsToDevicePixels")?.Attribute("Value"));
-        Assert.Equal("Center", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "HorizontalContentAlignment")?.Attribute("Value"));
-        Assert.Equal("Center", (string?)accentButtonStyle.Elements().FirstOrDefault(e => (string?)e.Attribute("Property") == "VerticalContentAlignment")?.Attribute("Value"));
-
-        // Verify AccentButtonStyle ContentPresenter properties
-        var accentPresenter = accentButtonStyle.Descendants().FirstOrDefault(d => d.Name.LocalName == "ContentPresenter" && (string?)d.Attribute(x + "Name") == "ContentPresenter");
-        Assert.NotNull(accentPresenter);
-        Assert.Equal("False", (string?)accentPresenter.Attribute("Focusable"));
-        Assert.Equal("True", (string?)accentPresenter.Attribute("RecognizesAccessKey"));
-        Assert.Equal("{TemplateBinding HorizontalContentAlignment}", (string?)accentPresenter.Attribute("HorizontalAlignment"));
-        Assert.Equal("{TemplateBinding VerticalContentAlignment}", (string?)accentPresenter.Attribute("VerticalAlignment"));
-        Assert.Equal("{TemplateBinding SnapsToDevicePixels}", (string?)accentPresenter.Attribute("SnapsToDevicePixels"));
-
-        // Verify AccentButtonStyle ControlTemplate and Border with CornerRadius="4"
-        var accentBorder = accentButtonStyle.Descendants().FirstOrDefault(d => d.Name.LocalName == "Border" && (string?)d.Attribute(x + "Name") == "ButtonBorder");
-        Assert.NotNull(accentBorder);
-        Assert.Equal("4", (string?)accentBorder.Attribute("CornerRadius"));
-        Assert.Equal("True", (string?)accentBorder.Attribute("SnapsToDevicePixels"));
-        Assert.Equal("{TemplateBinding Background}", (string?)accentBorder.Attribute("Background"));
-        Assert.Equal("{TemplateBinding BorderBrush}", (string?)accentBorder.Attribute("BorderBrush"));
-        Assert.Equal("{TemplateBinding BorderThickness}", (string?)accentBorder.Attribute("BorderThickness"));
-        Assert.Equal("{TemplateBinding Padding}", (string?)accentBorder.Attribute("Padding"));
-
-        // Verify triggers for AccentButtonStyle (IsKeyboardFocused, IsMouseOver, IsPressed, IsEnabled)
-        var accentTriggers = accentButtonStyle.Descendants().Where(d => d.Name.LocalName == "Trigger").ToList();
-        var accentKbFocusTrigger = accentTriggers.FirstOrDefault(t => (string?)t.Attribute("Property") == "IsKeyboardFocused" && (string?)t.Attribute("Value") == "True");
-        Assert.NotNull(accentKbFocusTrigger);
-        Assert.Contains(accentKbFocusTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "BorderBrush" && (string?)s.Attribute("Value") == "#004578");
-
-        var accentMouseOverTrigger = accentTriggers.FirstOrDefault(t => (string?)t.Attribute("Property") == "IsMouseOver" && (string?)t.Attribute("Value") == "True");
-        Assert.NotNull(accentMouseOverTrigger);
-        Assert.Contains(accentMouseOverTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "Background" && (string?)s.Attribute("Value") == "#1879CD");
-        Assert.Contains(accentMouseOverTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "BorderBrush" && (string?)s.Attribute("Value") == "#005A9E");
-        Assert.Contains(accentMouseOverTrigger.Elements(), s => (string?)s.Attribute("Property") == "Foreground" && (string?)s.Attribute("Value") == "#FFFFFF");
-
-        var accentIsPressedTrigger = accentTriggers.FirstOrDefault(t => (string?)t.Attribute("Property") == "IsPressed" && (string?)t.Attribute("Value") == "True");
-        Assert.NotNull(accentIsPressedTrigger);
-        Assert.Contains(accentIsPressedTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "Background" && (string?)s.Attribute("Value") == "#005A9E");
-        Assert.Contains(accentIsPressedTrigger.Elements(), s => (string?)s.Attribute("TargetName") == "ButtonBorder" && (string?)s.Attribute("Property") == "BorderBrush" && (string?)s.Attribute("Value") == "#004578");
-        Assert.Contains(accentIsPressedTrigger.Elements(), s => (string?)s.Attribute("Property") == "Foreground" && (string?)s.Attribute("Value") == "#FFFFFF");
-
-        var accentIsEnabledTrigger = accentTriggers.FirstOrDefault(t => (string?)t.Attribute("Property") == "IsEnabled" && (string?)t.Attribute("Value") == "False");
-        Assert.NotNull(accentIsEnabledTrigger);
-        Assert.Contains(accentIsEnabledTrigger.Elements(), s => (string?)s.Attribute("Property") == "Opacity" && (string?)s.Attribute("Value") == "0.5");
-
-        // 3. Verify implicit default Style for Button applies FluentButtonStyle
-        var defaultImplicitButtonStyle = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "Style" && (string?)d.Attribute("TargetType") == "Button" && d.Attribute(x + "Key") == null);
-        Assert.NotNull(defaultImplicitButtonStyle);
-        Assert.Equal("{StaticResource FluentButtonStyle}", (string?)defaultImplicitButtonStyle.Attribute("BasedOn"));
+        Assert.DoesNotContain(doc.Descendants(), d => d.Name.LocalName == "Style");
+        Assert.DoesNotContain(doc.Descendants(), d => d.Name.LocalName == "ControlTemplate");
+        Assert.DoesNotContain("FluentButtonStyle", xaml);
+        Assert.DoesNotContain("AccentButtonStyle", xaml);
+        Assert.DoesNotContain("FluentCardStyle", xaml);
+        Assert.DoesNotContain("FluentTabControlStyle", xaml);
+        Assert.DoesNotContain("FluentTabItemStyle", xaml);
+        Assert.DoesNotContain("FluentSectionTitleStyle", xaml);
+        Assert.DoesNotContain("FluentCaptionStyle", xaml);
     }
 
     [Theory]
@@ -1080,13 +914,8 @@ public class XamlArchitectureAndBindingsTests
 
         foreach (var button in buttons)
         {
-            string? style = (string?)button.Attribute("Style");
-            // Must either inherit implicit default style or use AccentButtonStyle / FluentButtonStyle
-            Assert.True(
-                style == null ||
-                style.Contains("AccentButtonStyle") ||
-                style.Contains("FluentButtonStyle"),
-                $"Button in {viewFileName} with content '{(string?)button.Attribute("Content")}' has unauthorized style: {style}");
+            // Pure native buttons: no custom Style override
+            Assert.Null(button.Attribute("Style"));
 
             // Must not override template, corner radius, cursor, border thickness, or brushes inline
             Assert.Null(button.Element(button.Name.Namespace + "Button.Template"));
@@ -1103,27 +932,6 @@ public class XamlArchitectureAndBindingsTests
             Assert.NotNull(button.Attribute("Command"));
             Assert.False(string.IsNullOrWhiteSpace((string?)button.Attribute("Command")),
                 $"Button in {viewFileName} with content '{(string?)button.Attribute("Content")}' has empty Command attribute.");
-
-            // Verify padding exists and has sensible constraints (compact layout friendly)
-            string? paddingStr = (string?)button.Attribute("Padding");
-            if (paddingStr != null)
-            {
-                string[] parts = paddingStr.Split(',');
-                double horizPadding = double.Parse(parts[0].Trim());
-                double vertPadding = parts.Length > 1 ? double.Parse(parts[1].Trim()) : horizPadding;
-
-                Assert.True(horizPadding >= 4 && horizPadding <= 24, $"Button horizontal padding ({horizPadding}) in {viewFileName} is outside reasonable bounds.");
-                Assert.True(vertPadding >= 1 && vertPadding <= 12, $"Button vertical padding ({vertPadding}) in {viewFileName} is outside reasonable bounds.");
-
-                // If 4 parts specified, also validate right and bottom padding
-                if (parts.Length == 4)
-                {
-                    double rightPadding = double.Parse(parts[2].Trim());
-                    double bottomPadding = double.Parse(parts[3].Trim());
-                    Assert.True(rightPadding >= 4 && rightPadding <= 24, $"Button right padding ({rightPadding}) in {viewFileName} is outside reasonable bounds.");
-                    Assert.True(bottomPadding >= 1 && bottomPadding <= 12, $"Button bottom padding ({bottomPadding}) in {viewFileName} is outside reasonable bounds.");
-                }
-            }
 
             // Compact toolbar buttons in ActivityConsoleView must all have explicit Height <= 24
             if (viewFileName == "ActivityConsoleView.xaml")

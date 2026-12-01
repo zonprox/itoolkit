@@ -892,16 +892,16 @@ public class WingetE2ETier2BoundaryAndCornerCaseTests
     }
 
     [Fact]
-    public void B11_04_MainWindowXaml_AppManagementRadioButton_HasPillarNavGroupName()
+    public void B11_04_MainWindowXaml_AppManagementNavItem_ExistsInNativeListBox()
     {
         string path = Path.Combine(SolutionRoot, "src", "IToolkit.App", "MainWindow.xaml");
         var doc = XDocument.Load(path);
 
-        var radioButtons = doc.Descendants().Where(d => d.Name.LocalName == "RadioButton").ToList();
-        var appMgmtBtn = radioButtons.FirstOrDefault(r => (string?)r.Attribute("CommandParameter") == "AppManagement");
+        var listBoxItems = doc.Descendants().Where(d => d.Name.LocalName == "ListBoxItem").ToList();
+        var appMgmtItem = listBoxItems.FirstOrDefault(i => (string?)i.Attribute("Tag") == "AppManagement");
 
-        Assert.NotNull(appMgmtBtn);
-        Assert.Equal("PillarNav", (string?)appMgmtBtn.Attribute("GroupName"));
+        Assert.NotNull(appMgmtItem);
+        Assert.Contains(appMgmtItem.Descendants(), d => d.Name.LocalName == "TextBlock" && (string?)d.Attribute("Text") == "App Management");
     }
 
     [Fact]

@@ -660,11 +660,11 @@ public class WingetE2ETier1FeatureCoverageTests
         var (service, _, _, _, _) = CreateServiceHarness();
         var catalog = service.GetCatalog();
 
-        Assert.Equal(8, catalog.Count);
+        Assert.Equal(10, catalog.Count);
         var expectedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "VCRedistAIO", "UniKey", "UltraVNC", "KLiteCodec",
-            "Chrome", "FoxitReader", "Zalo", "WinRAR"
+            "VCRedistAIO", "UniKey", "UltraVNC", "UltraViewer", "KLiteCodec",
+            "Chrome", "FoxitReader", "Zalo", "WinRAR", "Zoom"
         };
 
         foreach (var item in catalog)
@@ -691,10 +691,12 @@ public class WingetE2ETier1FeatureCoverageTests
         var (service, _, _, _, _) = CreateServiceHarness();
         var catalog = service.GetCatalog().ToDictionary(a => a.AppId, StringComparer.OrdinalIgnoreCase);
 
+        Assert.Equal("DucFabulous.UltraViewer", catalog["UltraViewer"].WingetId);
         Assert.Equal("CodecGuide.K-LiteCodecPack.Standard", catalog["KLiteCodec"].WingetId);
         Assert.Equal("Google.Chrome", catalog["Chrome"].WingetId);
         Assert.Equal("Foxit.FoxitReader", catalog["FoxitReader"].WingetId);
         Assert.Equal("RARLab.WinRAR", catalog["WinRAR"].WingetId);
+        Assert.Equal("Zoom.Zoom", catalog["Zoom"].WingetId);
     }
 
     [Fact]
@@ -854,14 +856,14 @@ public class WingetE2ETier1FeatureCoverageTests
     }
 
     [Fact]
-    public void F10_03_ViewXaml_TabControlAppliesFluentTabControlStyle()
+    public void F10_03_ViewXaml_TabControlUsesNativeFluentDefaultStyle()
     {
         string viewPath = Path.Combine(SolutionRoot, "src", "IToolkit.App", "Views", "AppManagementView.xaml");
         var doc = XDocument.Load(viewPath);
 
         var tabControl = doc.Descendants().FirstOrDefault(d => d.Name.LocalName == "TabControl");
         Assert.NotNull(tabControl);
-        Assert.Equal("{StaticResource FluentTabControlStyle}", (string?)tabControl.Attribute("Style"));
+        Assert.Null(tabControl.Attribute("Style"));
     }
 
     [Fact]
@@ -915,12 +917,12 @@ public class WingetE2ETier1FeatureCoverageTests
     }
 
     [Fact]
-    public void F11_02_MainWindowXaml_NavRailContainsAppManagementRadioButton()
+    public void F11_02_MainWindowXaml_SidebarContainsAppManagementNavigationItem()
     {
         string path = Path.Combine(SolutionRoot, "src", "IToolkit.App", "MainWindow.xaml");
         string xaml = File.ReadAllText(path);
 
-        Assert.Contains("CommandParameter=\"AppManagement\"", xaml);
+        Assert.Contains("Tag=\"AppManagement\"", xaml);
         Assert.Contains("Text=\"App Management\"", xaml);
     }
 

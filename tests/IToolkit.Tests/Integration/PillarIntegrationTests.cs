@@ -470,14 +470,14 @@ public class PillarIntegrationTests
         var appInstaller = new AppInstallerService(processRunner, fileSystem, registry, lockGuard, network, logger);
         var optimization = new OptimizationService(processRunner, fileSystem, network, logger);
 
-        // 1. Verify 8-app catalog
+        // 1. Verify enterprise app catalog
         var catalog = appInstaller.GetCatalog();
-        Assert.Equal(8, catalog.Count);
+        Assert.Equal(10, catalog.Count);
 
         var wingetApps = catalog.Where(a => a.InstallMode == AppInstallMode.WingetWithFallback).ToList();
         var nonWingetApps = catalog.Where(a => a.InstallMode != AppInstallMode.WingetWithFallback).ToList();
 
-        Assert.Equal(4, wingetApps.Count);
+        Assert.Equal(6, wingetApps.Count);
         Assert.All(wingetApps, a => Assert.NotNull(a.WingetId));
 
         Assert.Equal(4, nonWingetApps.Count);

@@ -360,7 +360,7 @@ public class WingetAppInstallerServiceTests
     public void LegacyCatalog_All8Apps_RemainAccessibleAndPassThroughExistingPipelines()
     {
         var catalog = _service.GetCatalog();
-        Assert.Equal(8, catalog.Count);
+        Assert.Equal(10, catalog.Count);
 
         var chrome = _service.GetApp("Chrome");
         Assert.NotNull(chrome);

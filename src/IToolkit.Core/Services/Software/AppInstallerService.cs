@@ -1,6 +1,7 @@
 namespace IToolkit.Core.Services.Software;
 
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using IToolkit.Core.Abstractions;
 using IToolkit.Core.Models;
@@ -36,7 +37,7 @@ public class AppInstallerService : IAppInstallerService
             "UniKey",
             null,
             AppInstallMode.ArchiveExtract,
-            "https://www.unikey.org/assets/release/unikey43RC5-200929-win64.zip",
+            "https://www.unikey.org/download.html",
             "/VERYSILENT /NORESTART",
             "UniKey.lnk",
             null,
@@ -47,18 +48,29 @@ public class AppInstallerService : IAppInstallerService
             "UltraVNC",
             null,
             AppInstallMode.DirectOnly,
-            "https://uvnc.eu/download/1436/UltraVNC_1_4_36_X64_Setup.exe",
+            "https://uvnc.com/downloads/ultravnc.html",
             "/VERYSILENT /NORESTART",
             "UltraVNC.lnk",
             null,
             new[] { "vncviewer", "winvnc" }),
+
+        ["UltraViewer"] = new(
+            "UltraViewer",
+            "UltraViewer",
+            "DucFabulous.UltraViewer",
+            AppInstallMode.WingetWithFallback,
+            "https://www.ultraviewer.net/en/download.html",
+            "/VERYSILENT /NORESTART",
+            "UltraViewer.lnk",
+            null,
+            new[] { "UltraViewer_Desktop", "UltraViewer_Service" }),
 
         ["KLiteCodec"] = new(
             "KLiteCodec",
             "K-Lite Codec Pack",
             "CodecGuide.K-LiteCodecPack.Standard",
             AppInstallMode.WingetWithFallback,
-            "https://files3.codecguide.com/K-Lite_Codec_Pack_1860_Standard.exe",
+            "https://codecguide.com/download_k-lite_codec_pack_standard.htm",
             "/verysilent /norestart",
             "Media Player Classic.lnk",
             null,
@@ -102,11 +114,22 @@ public class AppInstallerService : IAppInstallerService
             "WinRAR",
             "RARLab.WinRAR",
             AppInstallMode.WingetWithFallback,
-            "https://www.rarlab.com/rar/winrar-x64-701.exe",
+            "https://www.rarlab.com/download.htm",
             "/s",
             "WinRAR.lnk",
             null,
-            new[] { "WinRAR" })
+            new[] { "WinRAR" }),
+
+        ["Zoom"] = new(
+            "Zoom",
+            "Zoom",
+            "Zoom.Zoom",
+            AppInstallMode.WingetWithFallback,
+            "https://zoom.us/client/latest/ZoomInstallerFull.exe?archType=x64",
+            "/silent",
+            "Zoom.lnk",
+            null,
+            new[] { "Zoom", "CptHost" })
     };
 
     public AppInstallerService(
@@ -129,6 +152,62 @@ public class AppInstallerService : IAppInstallerService
 
     public AppCatalogItem? GetApp(string appId) =>
         CatalogItems.TryGetValue(appId, out var item) ? item : null;
+
+    /// <summary>
+    /// Dynamically resolves the latest official installer URL for apps whose vendor download page
+    /// does not expose a static versionless binary URL.
+    /// </summary>
+    public string? ResolveDownloadUrl(AppCatalogItem app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        if (string.IsNullOrWhiteSpace(app.DirectDownloadUrl))
+        {
+            return null;
+        }
+
+        string url = app.DirectDownloadUrl;
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+            (uri.AbsolutePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+             uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+        {
+            return url;
+        }
+
+        string? pattern = app.AppId.ToLowerInvariant() switch
+        {
+            "unikey" => @"href=[""']([^""']*unikey[^""']*win64\.zip)[""']",
+            "ultraviewer" => @"href=[""']([^""']*UltraViewer_setup_[^""']*\.exe)[""']",
+            "klitecodec" => @"href=[""']([^""']*K-Lite_Codec_Pack_\d+_Standard\.exe)[""']",
+            "winrar" => @"href=[""']([^""']*winrar-x64-\d+\.exe)[""']",
+            "ultravnc" => @"href=[""']([^""']*UltraVNC[^""']*x64[^""']*Setup\.exe)[""']",
+            _ => null
+        };
+
+        if (pattern == null)
+        {
+            return url;
+        }
+
+        try
+        {
+            string html = _network.DownloadString(url);
+            if (!string.IsNullOrWhiteSpace(html))
+            {
+                var match = Regex.Match(html, pattern, RegexOptions.IgnoreCase);
+                if (match.Success && Uri.TryCreate(new Uri(url), match.Groups[1].Value, out var resolved))
+                {
+                    _logger?.LogInfo(nameof(AppInstallerService), $"Resolved latest download URL for '{app.DisplayName}': {resolved.AbsoluteUri}");
+                    return resolved.AbsoluteUri;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(nameof(AppInstallerService), $"Failed to resolve latest download URL for '{app.DisplayName}' from '{url}': {ex.Message}");
+        }
+
+        return url;
+    }
 
     private string GetDesktopDirectory()
     {
@@ -171,6 +250,7 @@ public class AppInstallerService : IAppInstallerService
         }
 
         // 3. Direct Download / Extraction execution
+        string? downloadUrl = ResolveDownloadUrl(app);
         string tempDir = Path.GetTempPath();
         string timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
         if (app.InstallMode == AppInstallMode.ArchiveExtract)
@@ -181,8 +261,8 @@ public class AppInstallerService : IAppInstallerService
 
             try
             {
-                _logger?.LogInfo(nameof(AppInstallerService), $"Downloading archive from '{app.DirectDownloadUrl}'...");
-                bool downloaded = !string.IsNullOrEmpty(app.DirectDownloadUrl) && _network.DownloadFile(app.DirectDownloadUrl, tempZip);
+                _logger?.LogInfo(nameof(AppInstallerService), $"Downloading archive from '{downloadUrl}'...");
+                bool downloaded = !string.IsNullOrEmpty(downloadUrl) && _network.DownloadFile(downloadUrl, tempZip);
                 if (!downloaded || !_fileSystem.FileExists(tempZip))
                 {
                     return new AppInstallResult(app.AppId, app.DisplayName, "ArchiveExtract", false, "Failed to download archive.", true);
@@ -221,8 +301,8 @@ public class AppInstallerService : IAppInstallerService
 
             try
             {
-                _logger?.LogInfo(nameof(AppInstallerService), $"Downloading installer from '{app.DirectDownloadUrl}'...");
-                bool downloaded = !string.IsNullOrEmpty(app.DirectDownloadUrl) && _network.DownloadFile(app.DirectDownloadUrl, tempExe);
+                _logger?.LogInfo(nameof(AppInstallerService), $"Downloading installer from '{downloadUrl}'...");
+                bool downloaded = !string.IsNullOrEmpty(downloadUrl) && _network.DownloadFile(downloadUrl, tempExe);
                 if (!downloaded || !_fileSystem.FileExists(tempExe))
                 {
                     return new AppInstallResult(app.AppId, app.DisplayName, "DirectDownload", false, "Failed to download installer binary.", true);

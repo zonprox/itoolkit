@@ -35,7 +35,7 @@ public class SoftwareAndOptimizationServiceTests
     {
         var catalog = _appInstaller.GetCatalog();
 
-        Assert.Equal(8, catalog.Count);
+        Assert.Equal(10, catalog.Count);
 
         // Verify concise canonical names
         var expectedApps = new Dictionary<string, (string DisplayName, string? WingetId)>
@@ -43,11 +43,13 @@ public class SoftwareAndOptimizationServiceTests
             ["VCRedistAIO"] = ("Visual C++ Redistributable AIO", null),
             ["UniKey"] = ("UniKey", null),
             ["UltraVNC"] = ("UltraVNC", null),
+            ["UltraViewer"] = ("UltraViewer", "DucFabulous.UltraViewer"),
             ["KLiteCodec"] = ("K-Lite Codec Pack", "CodecGuide.K-LiteCodecPack.Standard"),
             ["Chrome"] = ("Google Chrome", "Google.Chrome"),
             ["FoxitReader"] = ("Foxit PDF Reader", "Foxit.FoxitReader"),
             ["Zalo"] = ("Zalo", null),
-            ["WinRAR"] = ("WinRAR", "RARLab.WinRAR")
+            ["WinRAR"] = ("WinRAR", "RARLab.WinRAR"),
+            ["Zoom"] = ("Zoom", "Zoom.Zoom")
         };
 
         foreach (var (appId, (displayName, wingetId)) in expectedApps)
@@ -56,7 +58,33 @@ public class SoftwareAndOptimizationServiceTests
             Assert.NotNull(app);
             Assert.Equal(displayName, app.DisplayName);
             Assert.Equal(wingetId, app.WingetId);
+            Assert.NotNull(app.DirectDownloadUrl);
+            Assert.DoesNotMatch(@"\d+\.\d+|43RC5|1436|1860|701", app.DirectDownloadUrl);
         }
+    }
+
+    [Fact]
+    public void ResolveDownloadUrl_ResolvesLatestVersionDynamicallyFromVendorPage()
+    {
+        _network.SetSimulatedDownload("https://www.unikey.org/download.html",
+            "<a href=\"https://www.unikey.org/assets/release/unikey46RC2-230919-win64.zip\">Download</a>");
+        _network.SetSimulatedDownload("https://www.ultraviewer.net/en/download.html",
+            "<a href=\"UltraViewer_setup_6.6_en.exe\">Download</a>");
+        _network.SetSimulatedDownload("https://www.rarlab.com/download.htm",
+            "<a href=\"/rar/winrar-x64-723.exe\">WinRAR x64</a>");
+        _network.SetSimulatedDownload("https://codecguide.com/download_k-lite_codec_pack_standard.htm",
+            "<a href=\"https://files2.codecguide.com/K-Lite_Codec_Pack_2020_Standard.exe\">Mirror</a>");
+
+        Assert.Equal("https://www.unikey.org/assets/release/unikey46RC2-230919-win64.zip",
+            _appInstaller.ResolveDownloadUrl(_appInstaller.GetApp("UniKey")!));
+        Assert.Equal("https://www.ultraviewer.net/en/UltraViewer_setup_6.6_en.exe",
+            _appInstaller.ResolveDownloadUrl(_appInstaller.GetApp("UltraViewer")!));
+        Assert.Equal("https://www.rarlab.com/rar/winrar-x64-723.exe",
+            _appInstaller.ResolveDownloadUrl(_appInstaller.GetApp("WinRAR")!));
+        Assert.Equal("https://files2.codecguide.com/K-Lite_Codec_Pack_2020_Standard.exe",
+            _appInstaller.ResolveDownloadUrl(_appInstaller.GetApp("KLiteCodec")!));
+        Assert.Equal("https://zoom.us/client/latest/ZoomInstallerFull.exe?archType=x64",
+            _appInstaller.ResolveDownloadUrl(_appInstaller.GetApp("Zoom")!));
     }
 
     [Fact]

@@ -131,4 +131,24 @@ public class SoftwareOptimizationViewModelTests
         _appInstallerMock.Verify(s => s.InstallApplication("chrome"), Times.Once);
         _appInstallerMock.Verify(s => s.InstallApplication("firefox"), Times.Once);
     }
+
+    [Fact]
+    public void CatalogSearchQuery_FiltersCatalogAppsByNameIdOrWingetId_AndClearRestoresAll()
+    {
+        var vm = new SoftwareOptimizationViewModel(_appInstallerMock.Object, _optimizationMock.Object, _loggerMock.Object);
+
+        Assert.Equal(3, vm.FilteredCatalogApps.Count);
+
+        vm.CatalogSearchQuery = "firefox";
+        Assert.Single(vm.FilteredCatalogApps);
+        Assert.Equal("firefox", vm.FilteredCatalogApps[0].Item.AppId);
+
+        vm.CatalogSearchQuery = "Google.Chrome";
+        Assert.Single(vm.FilteredCatalogApps);
+        Assert.Equal("chrome", vm.FilteredCatalogApps[0].Item.AppId);
+
+        vm.ClearCatalogSearchCommand.Execute(null);
+        Assert.Equal(string.Empty, vm.CatalogSearchQuery);
+        Assert.Equal(3, vm.FilteredCatalogApps.Count);
+    }
 }

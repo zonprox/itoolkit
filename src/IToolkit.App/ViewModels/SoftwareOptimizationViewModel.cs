@@ -43,6 +43,7 @@ public class SoftwareOptimizationViewModel : ViewModelBase
     private readonly ISafetyConfirmationService? _confirmationService;
 
     private bool _createDesktopShortcutsOnInstall = true;
+    private string _catalogSearchQuery = string.Empty;
     private string _customDebloatScriptUrl = string.Empty;
     private string _lastSoftwareStatus = "Ready";
     private string _wingetVersionText = "Not Checked";
@@ -59,10 +60,12 @@ public class SoftwareOptimizationViewModel : ViewModelBase
         _confirmationService = confirmationService;
 
         CatalogApps = new ObservableCollection<AppItemViewModel>();
+        FilteredCatalogApps = new ObservableCollection<AppItemViewModel>();
 
         // Commands
         SelectAllCommand = new RelayCommand(() => SetAllSelection(true));
         DeselectAllCommand = new RelayCommand(() => SetAllSelection(false));
+        ClearCatalogSearchCommand = new RelayCommand(() => CatalogSearchQuery = string.Empty);
         BatchInstallCommand = new AsyncRelayCommand(BatchInstallAsync, () => IsNotBusy);
 
         SetDefaultBrowserCommand = new AsyncRelayCommand(SetDefaultBrowserAsync, () => IsNotBusy);
@@ -83,6 +86,19 @@ public class SoftwareOptimizationViewModel : ViewModelBase
     }
 
     public ObservableCollection<AppItemViewModel> CatalogApps { get; }
+    public ObservableCollection<AppItemViewModel> FilteredCatalogApps { get; }
+
+    public string CatalogSearchQuery
+    {
+        get => _catalogSearchQuery;
+        set
+        {
+            if (SetProperty(ref _catalogSearchQuery, value))
+            {
+                ApplyCatalogFilter();
+            }
+        }
+    }
 
     public bool CreateDesktopShortcutsOnInstall
     {
@@ -116,6 +132,7 @@ public class SoftwareOptimizationViewModel : ViewModelBase
 
     public IRelayCommand SelectAllCommand { get; }
     public IRelayCommand DeselectAllCommand { get; }
+    public IRelayCommand ClearCatalogSearchCommand { get; }
     public IAsyncRelayCommand BatchInstallCommand { get; }
 
     public IAsyncRelayCommand SetDefaultBrowserCommand { get; }
@@ -140,11 +157,29 @@ public class SoftwareOptimizationViewModel : ViewModelBase
         {
             CatalogApps.Add(new AppItemViewModel(item, () => InstallSingleApp(item.AppId)));
         }
+        ApplyCatalogFilter();
+    }
+
+    private void ApplyCatalogFilter()
+    {
+        FilteredCatalogApps.Clear();
+        string query = _catalogSearchQuery?.Trim() ?? string.Empty;
+
+        foreach (var app in CatalogApps)
+        {
+            if (string.IsNullOrEmpty(query) ||
+                app.Item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                app.Item.AppId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(app.Item.WingetId) && app.Item.WingetId.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            {
+                FilteredCatalogApps.Add(app);
+            }
+        }
     }
 
     private void SetAllSelection(bool isSelected)
     {
-        foreach (var app in CatalogApps)
+        foreach (var app in FilteredCatalogApps)
         {
             app.IsSelected = isSelected;
         }

@@ -5,20 +5,15 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:vm="clr-namespace:IToolkit.App.ViewModels"
              xmlns:models="clr-namespace:IToolkit.Core.Models;assembly=IToolkit.Core"
-             xmlns:converters="clr-namespace:IToolkit.App.Converters"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:ActivityConsoleViewModel}"
              Height="{Binding ConsoleHeight}"
              MinHeight="30"
              MaxHeight="480">
-    <UserControl.Resources>
-        <converters:LogLevelToBrushConverter x:Key="LogLevelToBrushConverter" />
-        <converters:BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
-    </UserControl.Resources>
 
-    <Grid Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="30" />
+            <RowDefinition Height="32" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
@@ -38,27 +33,16 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Title & Entry Count -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Activity Log" FontWeight="SemiBold" FontSize="11"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                    <Border CornerRadius="3" Padding="5,1" Margin="6,0,0,0"
-                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                            VerticalAlignment="Center">
-                        <TextBlock Text="{Binding TotalCount, StringFormat='{}{0} entries'}" FontSize="10"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    </Border>
+                    <TextBlock Text="Activity Log" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding TotalCount, StringFormat=' ({0} entries)'}" FontSize="11" Opacity="0.75" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- Execution Status -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
                     <Ellipse Width="6" Height="6" Fill="{Binding ExecutionStatusBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding ExecutionStatus}" FontSize="11" FontWeight="Medium"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding ExecutionStatus}" FontSize="11" Opacity="0.75" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- Search & Level Filter -->
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBox Width="130" Height="22" Padding="4,1" Text="{Binding SearchFilter, UpdateSourceTrigger=PropertyChanged}"
                              FontSize="11" VerticalContentAlignment="Center"
@@ -74,7 +58,6 @@
                     </ComboBox>
                 </StackPanel>
 
-                <!-- Action Buttons -->
                 <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
                     <CheckBox Content="Auto-Scroll" IsChecked="{Binding AutoScroll}"
                               VerticalAlignment="Center" Margin="2,0,8,0" FontSize="11" />
@@ -93,7 +76,7 @@
                 <Button DockPanel.Dock="Right" Command="{Binding DismissCompletionCommand}"
                         Content="Dismiss" Height="22" Padding="8,2" Margin="8,0,0,0" FontSize="11" />
                 <TextBlock Text="{Binding CompletionMessage}" FontSize="11" FontWeight="SemiBold"
-                           Foreground="#FFFFFF" VerticalAlignment="Center" />
+                           Foreground="White" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
 
@@ -116,8 +99,7 @@
                         </Grid.ColumnDefinitions>
 
                         <TextBlock Grid.Column="0" Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss.fff}'}"
-                                   FontFamily="Consolas" FontSize="10.5"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                   FontFamily="Consolas" FontSize="10.5" Opacity="0.75" VerticalAlignment="Center" />
 
                         <Border Grid.Column="1" CornerRadius="3" Padding="4,1" HorizontalAlignment="Left" VerticalAlignment="Center"
                                 Background="{Binding Level, Converter={StaticResource LogLevelToBrushConverter}, ConverterParameter='Background'}">
@@ -127,12 +109,10 @@
 
                         <TextBlock Grid.Column="2" Text="{Binding Component, StringFormat='[{0}]'}"
                                    FontFamily="Consolas" FontSize="10.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis" Margin="4,0" VerticalAlignment="Center" />
 
                         <TextBlock Grid.Column="3" Text="{Binding Message}"
                                    FontFamily="Consolas" FontSize="10.5"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                    TextWrapping="Wrap" VerticalAlignment="Center" />
                     </Grid>
                 </DataTemplate>
