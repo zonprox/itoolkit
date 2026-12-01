@@ -38,6 +38,8 @@ public class ActivityConsoleViewModel : ViewModelBase, IDisposable
     private readonly IClipboardService _clipboardService;
     private readonly SynchronizationContext? _uiContext;
 
+    private const int MaxEntries = 5000;
+
     private readonly ObservableCollection<ActivityLogEntry> _allEntries = new();
     private readonly ObservableCollection<ActivityLogEntry> _filteredEntries = new();
 
@@ -163,6 +165,16 @@ public class ActivityConsoleViewModel : ViewModelBase, IDisposable
     {
         void Append()
         {
+            if (_allEntries.Count >= MaxEntries)
+            {
+                var oldest = _allEntries[0];
+                _allEntries.RemoveAt(0);
+                if (_filteredEntries.Count > 0 && ReferenceEquals(_filteredEntries[0], oldest))
+                {
+                    _filteredEntries.RemoveAt(0);
+                }
+            }
+
             _allEntries.Add(entry);
             TotalCount = _allEntries.Count;
 

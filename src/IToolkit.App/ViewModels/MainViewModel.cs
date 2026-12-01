@@ -52,6 +52,10 @@ public class MainViewModel : ViewModelBase
         _softwareOptimizationViewModel = softwareOptimizationViewModel ?? throw new ArgumentNullException(nameof(softwareOptimizationViewModel));
         _appManagementViewModel = appManagementViewModel;
 
+        // Consolidate telemetry polling to a single shared timer driven by TelemetryHeaderViewModel
+        _dashboardViewModel.StopPolling();
+        _telemetryHeader.SnapshotUpdated += _dashboardViewModel.UpdateFromSnapshot;
+
         // Default landing view is Dashboard
         _currentPageViewModel = _dashboardViewModel;
 
@@ -163,29 +167,54 @@ public class MainViewModel : ViewModelBase
             SetScanProgress(15, "Scanning hardware telemetry, OS build, and storage health...");
             Logger?.LogInfo("SystemScan", "Starting full-system diagnostic scan across all pillars...");
 
-            // Step 1: System Telemetry & Storage Health
-            await _telemetryHeader.RefreshTelemetryAsync();
-            _dashboardViewModel.SystemHealthStatus = $"Drive C: {_telemetryHeader.DiskFreeSpaceText} ({_telemetryHeader.DiskHealthStatus})";
-            _dashboardViewModel.NetworkStatus = $"Network: {_telemetryHeader.NetworkStatusText}";
-            _systemHealthViewModel.StatusMessage = $"System Ready - {_telemetryHeader.OsDescription} ({_telemetryHeader.OsBuild}) | Drive C: {_telemetryHeader.DiskFreeSpaceText}";
-            await _connectivityViewModel.RefreshAdaptersAsync();
-            _connectivityViewModel.LastNetworkStatus = $"Network {_telemetryHeader.NetworkStatusText}";
-            _connectivityViewModel.StatusMessage = $"Network {_telemetryHeader.NetworkStatusText} - {_connectivityViewModel.SupportedErrorCodes.Count} printer error codes ready.";
+            // Execute all 5 independent pillar scans concurrently and report incremental progress
+            int completedScans = 0;
+            void ReportStepComplete(string label)
+            {
+                int done = System.Threading.Interlocked.Increment(ref completedScans);
+                double pct = 15 + (done * 75.0 / 5.0);
+                SetScanProgress(pct, label);
+            }
 
-            // Step 2: Local Accounts, SID-500 Admin & User Profile Map
-            SetScanProgress(45, "Scanning local user accounts, SID -500 Administrator, and profile paths...");
-            await _identityBackupViewModel.ScanIdentityAsync();
-            _dashboardViewModel.BackupStatus = $"Accounts: {_identityBackupViewModel.Accounts.Count} local | Admin: {(_identityBackupViewModel.IsBuiltInAdminEnabled ? "Enabled" : "Disabled")}";
+            Task telemetryTask = Task.Run(async () =>
+            {
+                await _telemetryHeader.RefreshTelemetryAsync();
+                _dashboardViewModel.SystemHealthStatus = $"Drive C: {_telemetryHeader.DiskFreeSpaceText} ({_telemetryHeader.DiskHealthStatus})";
+                _dashboardViewModel.NetworkStatus = $"Network: {_telemetryHeader.NetworkStatusText}";
+                _systemHealthViewModel.StatusMessage = $"System Ready - {_telemetryHeader.OsDescription} ({_telemetryHeader.OsBuild}) | Drive C: {_telemetryHeader.DiskFreeSpaceText}";
+                _connectivityViewModel.LastNetworkStatus = $"Network {_telemetryHeader.NetworkStatusText}";
+                _connectivityViewModel.StatusMessage = $"Network {_telemetryHeader.NetworkStatusText} - {_connectivityViewModel.SupportedErrorCodes.Count} printer error codes ready.";
+                ReportStepComplete("Hardware telemetry and storage health verified.");
+            });
 
-            // Step 3: Office & Outlook MAPI Data Files (PST/OST)
-            SetScanProgress(75, "Scanning MAPI profiles for Outlook PST/OST data stores...");
-            await _officeOutlookViewModel.ScanOutlookDataFilesAsync();
-            _dashboardViewModel.OfficeStatus = $"MAPI Stores: {_officeOutlookViewModel.DataFiles.Count} PST/OST file(s) discovered";
+            Task adaptersTask = Task.Run(async () =>
+            {
+                await _connectivityViewModel.RefreshAdaptersAsync();
+                ReportStepComplete("Network adapters enumerated.");
+            });
 
-            // Step 4: Windows Package Manager (Winget) & Software Catalog
-            SetScanProgress(90, "Checking Windows Package Manager (Winget) subsystem and catalog...");
-            await _softwareOptimizationViewModel.ScanSoftwareStatusAsync();
-            _dashboardViewModel.SoftwareStatus = $"Winget: {_softwareOptimizationViewModel.WingetVersionText}";
+            Task identityTask = Task.Run(async () =>
+            {
+                await _identityBackupViewModel.ScanIdentityAsync();
+                _dashboardViewModel.BackupStatus = $"Accounts: {_identityBackupViewModel.Accounts.Count} local | Admin: {(_identityBackupViewModel.IsBuiltInAdminEnabled ? "Enabled" : "Disabled")}";
+                ReportStepComplete("Local accounts and user profiles scanned.");
+            });
+
+            Task outlookTask = Task.Run(async () =>
+            {
+                await _officeOutlookViewModel.ScanOutlookDataFilesAsync();
+                _dashboardViewModel.OfficeStatus = $"MAPI Stores: {_officeOutlookViewModel.DataFiles.Count} PST/OST file(s) discovered";
+                ReportStepComplete("Outlook MAPI data stores discovered.");
+            });
+
+            Task softwareTask = Task.Run(async () =>
+            {
+                await _softwareOptimizationViewModel.ScanSoftwareStatusAsync();
+                _dashboardViewModel.SoftwareStatus = $"Winget: {_softwareOptimizationViewModel.WingetVersionText}";
+                ReportStepComplete("Windows Package Manager (Winget) verified.");
+            });
+
+            await Task.WhenAll(telemetryTask, adaptersTask, identityTask, outlookTask, softwareTask);
 
             // Complete
             SetScanProgress(100, "Full system scan completed.");

@@ -5,22 +5,23 @@ using System.IO;
 using IToolkit.Core.Abstractions;
 using IToolkit.Core.Models;
 
-public class ActivityLogger : IActivityLogger
+public class ActivityLogger : IActivityLogger, IDisposable
 {
-    private static readonly object _lock = new();
+    private readonly object _lock = new();
     private readonly string _baseDirectory;
+    private readonly string _logsDirectory;
 
-    public string LogFilePath => Path.Combine(_baseDirectory, "Logs", $"iToolKit_{DateTime.Now:yyyyMMdd}.log");
+    public string LogFilePath => Path.Combine(_logsDirectory, $"iToolKit_{DateTime.Now:yyyyMMdd}.log");
 
     public event Action<ActivityLogEntry>? EntryLogged;
 
     public ActivityLogger(string? customBaseDirectory = null)
     {
         _baseDirectory = ResolveBaseDirectory(customBaseDirectory);
+        _logsDirectory = Path.Combine(_baseDirectory, "Logs");
         try
         {
-            string logsDir = Path.Combine(_baseDirectory, "Logs");
-            Directory.CreateDirectory(logsDir);
+            Directory.CreateDirectory(_logsDirectory);
         }
         catch
         {
@@ -36,17 +37,17 @@ public class ActivityLogger : IActivityLogger
         {
             try
             {
-                string targetPath = Path.Combine(_baseDirectory, "Logs", $"iToolKit_{entry.Timestamp:yyyyMMdd}.log");
-                string? targetDir = Path.GetDirectoryName(targetPath);
-                if (!string.IsNullOrEmpty(targetDir) && !Directory.Exists(targetDir))
-                {
-                    Directory.CreateDirectory(targetDir);
-                }
-
+                string targetPath = Path.Combine(_logsDirectory, $"iToolKit_{entry.Timestamp:yyyyMMdd}.log");
                 string line = $"[{entry.Timestamp:yyyy-MM-dd HH:mm:ss.fff}] [{entry.Level.ToString().ToUpperInvariant(),-7}] [{entry.Component}] {entry.Message}{Environment.NewLine}";
-                using var stream = new FileStream(targetPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-                using var writer = new StreamWriter(stream);
-                writer.Write(line);
+                try
+                {
+                    File.AppendAllText(targetPath, line);
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    Directory.CreateDirectory(_logsDirectory);
+                    File.AppendAllText(targetPath, line);
+                }
             }
             catch
             {
@@ -55,6 +56,11 @@ public class ActivityLogger : IActivityLogger
         }
 
         EntryLogged?.Invoke(entry);
+    }
+
+    public void Dispose()
+    {
+        GC.SuppressFinalize(this);
     }
 
     private static string ResolveBaseDirectory(string? customBaseDirectory)

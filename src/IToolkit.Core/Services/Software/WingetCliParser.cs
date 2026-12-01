@@ -10,7 +10,7 @@ using IToolkit.Core.Models;
 /// High-performance parser for Windows Package Manager (winget.exe) columnar CLI output and exit codes.
 /// Slices variable fixed-width tables dynamically and decodes HRESULT and Win32 process return codes.
 /// </summary>
-public static class WingetCliParser
+public static partial class WingetCliParser
 {
     // ================= Well-Known Winget & Windows Exit Codes =================
     public const int ExitCodeSuccess = 0;
@@ -28,15 +28,13 @@ public static class WingetCliParser
     public const int ExitCodeSourceAgreementsNotAccepted = unchecked((int)0x8A150046); // -1978335162
     public const int ExitCodePackageAlreadyInstalled = unchecked((int)0x8A150061); // -1978335135
 
-    private static readonly Regex ColumnHeaderRegex = new(
-        @"\b(Name|Id|Version|Available|Source|Match)\b",
-        RegexOptions.Compiled);
+    [GeneratedRegex(@"\b(Name|Id|Version|Available|Source|Match)\b")]
+    private static partial Regex ColumnHeaderRegex();
 
-    private static readonly Regex UpgradesSummaryRegex = new(
-        @"^\s*\d+\s+upgrades?\s+available\b",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    [GeneratedRegex(@"^\s*\d+\s+upgrades?\s+available\b", RegexOptions.IgnoreCase)]
+    private static partial Regex UpgradesSummaryRegex();
 
-    private record ColumnDefinition(string Name, int StartIndex);
+    private readonly record struct ColumnDefinition(string Name, int StartIndex);
 
     /// <summary>
     /// Parses the stdout of 'winget search &lt;query&gt;' into a list of packages.
@@ -314,7 +312,7 @@ public static class WingetCliParser
             var row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int colIdx = 0; colIdx < columns.Count; colIdx++)
             {
-                var nextCol = colIdx + 1 < columns.Count ? columns[colIdx + 1] : null;
+                ColumnDefinition? nextCol = colIdx + 1 < columns.Count ? columns[colIdx + 1] : null;
                 row[columns[colIdx].Name] = ExtractColumnValue(line, columns[colIdx], nextCol);
             }
 
@@ -344,7 +342,7 @@ public static class WingetCliParser
         if (trimmed.StartsWith('<') && trimmed.EndsWith('>'))
             return true;
 
-        if (UpgradesSummaryRegex.IsMatch(trimmed))
+        if (UpgradesSummaryRegex().IsMatch(trimmed))
             return true;
 
         if (trimmed.Contains("pins that prevent upgrade", StringComparison.OrdinalIgnoreCase))
@@ -362,7 +360,7 @@ public static class WingetCliParser
 
     private static List<ColumnDefinition> ExtractColumns(string headerLine)
     {
-        var matches = ColumnHeaderRegex.Matches(headerLine);
+        var matches = ColumnHeaderRegex().Matches(headerLine);
         var columns = new List<ColumnDefinition>(matches.Count);
 
         foreach (Match match in matches)
@@ -381,13 +379,13 @@ public static class WingetCliParser
 
         int start = col.StartIndex;
         if (nextCol == null)
-            return line[start..].Trim();
+            return line.AsSpan(start).Trim().ToString();
 
-        int length = nextCol.StartIndex - start;
+        int length = nextCol.Value.StartIndex - start;
         if (start + length > line.Length)
             length = line.Length - start;
 
-        return line.Substring(start, length).Trim();
+        return line.AsSpan(start, length).Trim().ToString();
     }
 
     private static string BuildDefaultErrorMessage(string op, string target, int exitCode, string? standardError)

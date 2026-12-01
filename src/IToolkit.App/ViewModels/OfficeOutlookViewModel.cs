@@ -673,34 +673,37 @@ public class OfficeOutlookViewModel : ViewModelBase
 
     private void ApplyDiscoveredDataFiles(System.Collections.Generic.IReadOnlyList<MapiDataFileInfo> files)
     {
-        string? previousPath = SelectedDataFile?.FilePath;
-        DataFiles.Clear();
-        MapiDataFileInfo? matched = null;
-        foreach (var file in files)
+        RunOnUiThread(() =>
         {
-            DataFiles.Add(file);
-            if (!string.IsNullOrEmpty(previousPath) &&
-                string.Equals(file.FilePath, previousPath, StringComparison.OrdinalIgnoreCase))
+            string? previousPath = SelectedDataFile?.FilePath;
+            DataFiles.Clear();
+            MapiDataFileInfo? matched = null;
+            foreach (var file in files)
             {
-                matched = file;
+                DataFiles.Add(file);
+                if (!string.IsNullOrEmpty(previousPath) &&
+                    string.Equals(file.FilePath, previousPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = file;
+                }
             }
-        }
 
-        if (matched != null)
-        {
-            SelectedDataFile = matched;
-        }
-        else if (DataFiles.Count > 0)
-        {
-            SelectedDataFile = DataFiles[0];
-        }
-        else
-        {
-            SelectedDataFile = null;
-        }
+            if (matched != null)
+            {
+                SelectedDataFile = matched;
+            }
+            else if (DataFiles.Count > 0)
+            {
+                SelectedDataFile = DataFiles[0];
+            }
+            else
+            {
+                SelectedDataFile = null;
+            }
 
-        LastOutlookSummary = $"Discovered {DataFiles.Count} PST/OST files in MAPI profiles.";
-        StatusMessage = LastOutlookSummary;
+            LastOutlookSummary = $"Discovered {DataFiles.Count} PST/OST files in MAPI profiles.";
+            StatusMessage = LastOutlookSummary;
+        });
     }
 
     private async Task RunPstPipelineAsync()

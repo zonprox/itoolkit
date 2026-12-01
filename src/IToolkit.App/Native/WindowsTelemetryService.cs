@@ -22,11 +22,32 @@ public class WindowsTelemetryService : ISystemTelemetryService
 
     private readonly object _staticSpecLock = new();
     private bool _staticSpecsInitialized;
+    private string _cachedOsDescription = string.Empty;
+    private string _cachedOsBuild = string.Empty;
+    private bool _cachedIsElevated;
     private string _cachedDomainOrWorkgroup = string.Empty;
     private string _cachedCpuModelName = string.Empty;
     private string _cachedSystemManufacturerModel = string.Empty;
     private string _cachedGpuModelName = string.Empty;
     private string _cachedBiosAndSerial = string.Empty;
+
+    private readonly object _cpuSampleLock = new();
+    private ulong _prevIdleTime;
+    private ulong _prevKernelTime;
+    private ulong _prevUserTime;
+    private bool _hasPrevCpuSample;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FILETIME
+    {
+        public uint dwLowDateTime;
+        public uint dwHighDateTime;
+        public readonly ulong ToUInt64() => ((ulong)dwHighDateTime << 32) | dwLowDateTime;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
     private class MEMORYSTATUSEX
@@ -67,60 +88,36 @@ public class WindowsTelemetryService : ISystemTelemetryService
     {
         EnsureStaticSpecsLoaded();
 
-        string osDescription = RuntimeInformation.OSDescription;
-        string osBuild = Environment.OSVersion.Version.ToString();
-
-        if (_registryService != null)
-        {
-            string? productName = _registryService.GetValue<string>(
-                @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName");
-            string? editionId = _registryService.GetValue<string>(
-                @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID");
-            string? displayVersion = _registryService.GetValue<string>(
-                @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "DisplayVersion");
-            string? currentBuild = _registryService.GetValue<string>(
-                @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild");
-            object? ubr = _registryService.GetValue<object>(
-                @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR");
-
-            if (!string.IsNullOrEmpty(currentBuild))
-            {
-                osBuild = $"{displayVersion ?? "Windows"} (Build {currentBuild}.{ubr ?? 0})".Trim();
-                if (!string.IsNullOrWhiteSpace(productName))
-                {
-                    if (int.TryParse(currentBuild, out int buildNum) && buildNum >= 22000 && productName.Contains("Windows 10", StringComparison.OrdinalIgnoreCase))
-                    {
-                        productName = productName.Replace("Windows 10", "Windows 11", StringComparison.OrdinalIgnoreCase);
-                    }
-                    osDescription = !string.IsNullOrWhiteSpace(editionId) && !productName.Contains(editionId, StringComparison.OrdinalIgnoreCase)
-                        ? $"{productName} ({editionId})"
-                        : productName;
-                }
-            }
-        }
-
-        bool isElevated = _elevationService.IsElevated();
+        string osDescription = _cachedOsDescription;
+        string osBuild = _cachedOsBuild;
+        bool isElevated = _cachedIsElevated;
 
         long driveFreeBytes = 0;
         long driveTotalBytes = 0;
         var driveSummaries = new List<string>();
         try
         {
-            driveFreeBytes = _fileSystemService.GetAvailableFreeSpace(@"C:\");
             foreach (var d in DriveInfo.GetDrives())
             {
                 if (!d.IsReady || d.DriveType != DriveType.Fixed) continue;
 
+                long avail = d.AvailableFreeSpace;
+                long total = d.TotalSize;
                 if (d.Name.StartsWith("C", StringComparison.OrdinalIgnoreCase))
                 {
-                    driveTotalBytes = d.TotalSize;
-                    driveFreeBytes = d.AvailableFreeSpace;
+                    driveTotalBytes = total;
+                    driveFreeBytes = avail;
                 }
 
-                double freeGb = d.AvailableFreeSpace / (1024.0 * 1024 * 1024);
-                double totalGb = d.TotalSize / (1024.0 * 1024 * 1024);
+                double freeGb = avail / (1024.0 * 1024 * 1024);
+                double totalGb = total / (1024.0 * 1024 * 1024);
                 string label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? d.DriveFormat : $"{d.VolumeLabel}, {d.DriveFormat}";
                 driveSummaries.Add($"{d.Name.TrimEnd('\\')} {freeGb:F1}/{totalGb:F0} GB free ({label})");
+            }
+
+            if (driveTotalBytes == 0)
+            {
+                driveFreeBytes = _fileSystemService.GetAvailableFreeSpace(@"C:\");
             }
         }
         catch
@@ -153,22 +150,7 @@ public class WindowsTelemetryService : ISystemTelemetryService
             }
         }
 
-        double cpuPercentage = 0.0;
-        if (_wmiService != null)
-        {
-            try
-            {
-                var cpuData = _wmiService.QueryFirst("SELECT LoadPercentage FROM Win32_Processor");
-                if (cpuData != null && cpuData.TryGetValue("LoadPercentage", out var load) && load != null)
-                {
-                    cpuPercentage = Convert.ToDouble(load);
-                }
-            }
-            catch
-            {
-                cpuPercentage = 0.0;
-            }
-        }
+        double cpuPercentage = SampleCpuUsagePercentage();
 
         var (networkConnected, adapterText, ipv4Text, gatewayText, dnsText, macText) = CollectNetworkDetails();
 
@@ -211,12 +193,109 @@ public class WindowsTelemetryService : ISystemTelemetryService
             MacAddress: macText);
     }
 
+    private double SampleCpuUsagePercentage()
+    {
+        try
+        {
+            if (GetSystemTimes(out var idleFt, out var kernelFt, out var userFt))
+            {
+                ulong idle = idleFt.ToUInt64();
+                ulong kernel = kernelFt.ToUInt64();
+                ulong user = userFt.ToUInt64();
+
+                lock (_cpuSampleLock)
+                {
+                    if (!_hasPrevCpuSample)
+                    {
+                        _prevIdleTime = idle;
+                        _prevKernelTime = kernel;
+                        _prevUserTime = user;
+                        _hasPrevCpuSample = true;
+                        return 0.0;
+                    }
+
+                    ulong idleDelta = idle - _prevIdleTime;
+                    ulong kernelDelta = kernel - _prevKernelTime;
+                    ulong userDelta = user - _prevUserTime;
+
+                    _prevIdleTime = idle;
+                    _prevKernelTime = kernel;
+                    _prevUserTime = user;
+
+                    ulong total = kernelDelta + userDelta;
+                    if (total == 0) return 0.0;
+
+                    double busy = total > idleDelta ? (total - idleDelta) : 0.0;
+                    return Math.Clamp((busy / total) * 100.0, 0.0, 100.0);
+                }
+            }
+        }
+        catch
+        {
+            // Fall through to WMI fallback on non-Windows environments
+        }
+
+        if (_wmiService != null)
+        {
+            try
+            {
+                var cpuData = _wmiService.QueryFirst("SELECT LoadPercentage FROM Win32_Processor");
+                if (cpuData != null && cpuData.TryGetValue("LoadPercentage", out var load) && load != null)
+                {
+                    return Convert.ToDouble(load);
+                }
+            }
+            catch
+            {
+                return 0.0;
+            }
+        }
+
+        return 0.0;
+    }
+
     private void EnsureStaticSpecsLoaded()
     {
         if (_staticSpecsInitialized) return;
         lock (_staticSpecLock)
         {
             if (_staticSpecsInitialized) return;
+
+            string osDescription = RuntimeInformation.OSDescription;
+            string osBuild = Environment.OSVersion.Version.ToString();
+
+            if (_registryService != null)
+            {
+                string? productName = _registryService.GetValue<string>(
+                    @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName");
+                string? editionId = _registryService.GetValue<string>(
+                    @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID");
+                string? displayVersion = _registryService.GetValue<string>(
+                    @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "DisplayVersion");
+                string? currentBuild = _registryService.GetValue<string>(
+                    @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild");
+                object? ubr = _registryService.GetValue<object>(
+                    @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR");
+
+                if (!string.IsNullOrEmpty(currentBuild))
+                {
+                    osBuild = $"{displayVersion ?? "Windows"} (Build {currentBuild}.{ubr ?? 0})".Trim();
+                    if (!string.IsNullOrWhiteSpace(productName))
+                    {
+                        if (int.TryParse(currentBuild, out int buildNum) && buildNum >= 22000 && productName.Contains("Windows 10", StringComparison.OrdinalIgnoreCase))
+                        {
+                            productName = productName.Replace("Windows 10", "Windows 11", StringComparison.OrdinalIgnoreCase);
+                        }
+                        osDescription = !string.IsNullOrWhiteSpace(editionId) && !productName.Contains(editionId, StringComparison.OrdinalIgnoreCase)
+                            ? $"{productName} ({editionId})"
+                            : productName;
+                    }
+                }
+            }
+
+            _cachedOsDescription = osDescription;
+            _cachedOsBuild = osBuild;
+            _cachedIsElevated = _elevationService.IsElevated();
 
             string cpuName = _registryService?.GetValue<string>(
                 @"HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString")?.Trim() ?? string.Empty;
@@ -235,76 +314,67 @@ public class WindowsTelemetryService : ISystemTelemetryService
 
             if (_wmiService != null)
             {
-                try
-                {
-                    var cpuRow = _wmiService.QueryFirst("SELECT Name, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor");
-                    if (cpuRow != null)
-                    {
-                        if (cpuRow.TryGetValue("Name", out var wmiCpuName) && wmiCpuName is string sCpu && !string.IsNullOrWhiteSpace(sCpu))
-                        {
-                            cpuName = sCpu.Trim();
-                        }
-                        if (cpuRow.TryGetValue("NumberOfCores", out var nCores) && nCores != null)
-                        {
-                            cores = Convert.ToInt32(nCores);
-                        }
-                        if (cpuRow.TryGetValue("NumberOfLogicalProcessors", out var nLog) && nLog != null)
-                        {
-                            logical = Convert.ToInt32(nLog);
-                        }
-                    }
-                }
-                catch { }
+                IDictionary<string, object?>? cpuRow = null;
+                IDictionary<string, object?>? csRow = null;
+                IDictionary<string, object?>? biosRow = null;
+                IDictionary<string, object?>? gpuRow = null;
 
-                try
-                {
-                    var csRow = _wmiService.QueryFirst("SELECT Manufacturer, Model, Domain, PartOfDomain, Workgroup FROM Win32_ComputerSystem");
-                    if (csRow != null)
-                    {
-                        if (csRow.TryGetValue("Manufacturer", out var mfg) && mfg is string sMfg && !string.IsNullOrWhiteSpace(sMfg))
-                        {
-                            sysMfg = sMfg.Trim();
-                        }
-                        if (csRow.TryGetValue("Model", out var mdl) && mdl is string sMdl && !string.IsNullOrWhiteSpace(sMdl))
-                        {
-                            sysProd = sMdl.Trim();
-                        }
-                        bool partOfDomain = csRow.TryGetValue("PartOfDomain", out var pod) && pod is bool bPod && bPod;
-                        string dom = csRow.TryGetValue("Domain", out var dVal) && dVal is string sDom ? sDom.Trim() : string.Empty;
-                        if (!string.IsNullOrWhiteSpace(dom))
-                        {
-                            domainText = partOfDomain ? $"{dom} (Domain Joined)" : $"{dom} (Workgroup)";
-                        }
-                    }
-                }
-                catch { }
+                Parallel.Invoke(
+                    () => { try { cpuRow = _wmiService.QueryFirst("SELECT Name, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor"); } catch { } },
+                    () => { try { csRow = _wmiService.QueryFirst("SELECT Manufacturer, Model, Domain, PartOfDomain, Workgroup FROM Win32_ComputerSystem"); } catch { } },
+                    () => { try { biosRow = _wmiService.QueryFirst("SELECT SMBIOSBIOSVersion, SerialNumber FROM Win32_BIOS"); } catch { } },
+                    () => { try { gpuRow = _wmiService.QueryFirst("SELECT Name FROM Win32_VideoController"); } catch { } });
 
-                try
+                if (cpuRow != null)
                 {
-                    var biosRow = _wmiService.QueryFirst("SELECT SMBIOSBIOSVersion, SerialNumber FROM Win32_BIOS");
-                    if (biosRow != null)
+                    if (cpuRow.TryGetValue("Name", out var wmiCpuName) && wmiCpuName is string sCpu && !string.IsNullOrWhiteSpace(sCpu))
                     {
-                        if (biosRow.TryGetValue("SMBIOSBIOSVersion", out var bVer) && bVer is string sbVer && !string.IsNullOrWhiteSpace(sbVer))
-                        {
-                            biosVer = sbVer.Trim();
-                        }
-                        if (biosRow.TryGetValue("SerialNumber", out var sNum) && sNum is string ssNum && !string.IsNullOrWhiteSpace(ssNum))
-                        {
-                            serialNum = ssNum.Trim();
-                        }
+                        cpuName = sCpu.Trim();
+                    }
+                    if (cpuRow.TryGetValue("NumberOfCores", out var nCores) && nCores != null)
+                    {
+                        cores = Convert.ToInt32(nCores);
+                    }
+                    if (cpuRow.TryGetValue("NumberOfLogicalProcessors", out var nLog) && nLog != null)
+                    {
+                        logical = Convert.ToInt32(nLog);
                     }
                 }
-                catch { }
 
-                try
+                if (csRow != null)
                 {
-                    var gpuRow = _wmiService.QueryFirst("SELECT Name FROM Win32_VideoController");
-                    if (gpuRow != null && gpuRow.TryGetValue("Name", out var gName) && gName is string sgName && !string.IsNullOrWhiteSpace(sgName))
+                    if (csRow.TryGetValue("Manufacturer", out var mfg) && mfg is string sMfg && !string.IsNullOrWhiteSpace(sMfg))
                     {
-                        gpuName = sgName.Trim();
+                        sysMfg = sMfg.Trim();
+                    }
+                    if (csRow.TryGetValue("Model", out var mdl) && mdl is string sMdl && !string.IsNullOrWhiteSpace(sMdl))
+                    {
+                        sysProd = sMdl.Trim();
+                    }
+                    bool partOfDomain = csRow.TryGetValue("PartOfDomain", out var pod) && pod is bool bPod && bPod;
+                    string dom = csRow.TryGetValue("Domain", out var dVal) && dVal is string sDom ? sDom.Trim() : string.Empty;
+                    if (!string.IsNullOrWhiteSpace(dom))
+                    {
+                        domainText = partOfDomain ? $"{dom} (Domain Joined)" : $"{dom} (Workgroup)";
                     }
                 }
-                catch { }
+
+                if (biosRow != null)
+                {
+                    if (biosRow.TryGetValue("SMBIOSBIOSVersion", out var bVer) && bVer is string sbVer && !string.IsNullOrWhiteSpace(sbVer))
+                    {
+                        biosVer = sbVer.Trim();
+                    }
+                    if (biosRow.TryGetValue("SerialNumber", out var sNum) && sNum is string ssNum && !string.IsNullOrWhiteSpace(ssNum))
+                    {
+                        serialNum = ssNum.Trim();
+                    }
+                }
+
+                if (gpuRow != null && gpuRow.TryGetValue("Name", out var gName) && gName is string sgName && !string.IsNullOrWhiteSpace(sgName))
+                {
+                    gpuName = sgName.Trim();
+                }
             }
 
             if (string.IsNullOrWhiteSpace(domainText))
@@ -357,20 +427,22 @@ public class WindowsTelemetryService : ISystemTelemetryService
         try
         {
             bool connected = NetworkInterface.GetIsNetworkAvailable();
-            var activeNic = NetworkInterface.GetAllNetworkInterfaces()
+            var activeEntry = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(n => n.OperationalStatus == OperationalStatus.Up &&
                             n.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
                             n.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
-                .OrderByDescending(n => n.GetIPProperties().GatewayAddresses.Count > 0)
-                .ThenByDescending(n => n.Speed)
+                .Select(n => (Nic: n, Props: n.GetIPProperties()))
+                .OrderByDescending(x => x.Props.GatewayAddresses.Count > 0)
+                .ThenByDescending(x => x.Nic.Speed)
                 .FirstOrDefault();
 
-            if (activeNic == null)
+            if (activeEntry.Nic == null)
             {
                 return (connected, "No Active Adapter", "N/A", "N/A", "N/A", "N/A");
             }
 
-            var ipProps = activeNic.GetIPProperties();
+            var activeNic = activeEntry.Nic;
+            var ipProps = activeEntry.Props;
             var ipv4Uni = ipProps.UnicastAddresses
                 .FirstOrDefault(u => u.Address.AddressFamily == AddressFamily.InterNetwork);
 

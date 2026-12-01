@@ -343,17 +343,20 @@ public class ConnectivityViewModel : ViewModelBase
         {
             Logger?.LogInfo(nameof(ConnectivityViewModel), "Scanning network adapters...");
             var adapters = await Task.Run(() => _networkService.GetAdapters()?.ToList() ?? new List<NetworkAdapterInfo>());
-            AvailableAdapters.Clear();
-            foreach (var adapter in adapters)
+            RunOnUiThread(() =>
             {
-                AvailableAdapters.Add(adapter);
-            }
+                AvailableAdapters.Clear();
+                foreach (var adapter in adapters)
+                {
+                    AvailableAdapters.Add(adapter);
+                }
 
-            if (SelectedAdapter == null && AvailableAdapters.Count > 0)
-            {
-                var active = AvailableAdapters.FirstOrDefault(a => string.Equals(a.Status, "Up", StringComparison.OrdinalIgnoreCase));
-                SelectedAdapter = active ?? AvailableAdapters[0];
-            }
+                if (SelectedAdapter == null && AvailableAdapters.Count > 0)
+                {
+                    var active = AvailableAdapters.FirstOrDefault(a => string.Equals(a.Status, "Up", StringComparison.OrdinalIgnoreCase));
+                    SelectedAdapter = active ?? AvailableAdapters[0];
+                }
+            });
 
             LastNetworkStatus = $"Discovered {AvailableAdapters.Count} network adapter(s). Active: {NetworkAdapterName}";
             Logger?.LogInfo(nameof(ConnectivityViewModel), LastNetworkStatus);
@@ -771,17 +774,20 @@ public class ConnectivityViewModel : ViewModelBase
         {
             Logger?.LogInfo(nameof(ConnectivityViewModel), "Scanning installed printers...");
             var printers = await Task.Run(() => _printerService.GetPrinters()?.ToList() ?? new List<PrinterInfo>());
-            AvailablePrinters.Clear();
-            foreach (var p in printers)
+            RunOnUiThread(() =>
             {
-                AvailablePrinters.Add(p);
-            }
+                AvailablePrinters.Clear();
+                foreach (var p in printers)
+                {
+                    AvailablePrinters.Add(p);
+                }
 
-            if (SelectedPrinter == null && AvailablePrinters.Count > 0)
-            {
-                var def = AvailablePrinters.FirstOrDefault(p => p.IsDefault);
-                SelectedPrinter = def ?? AvailablePrinters[0];
-            }
+                if (SelectedPrinter == null && AvailablePrinters.Count > 0)
+                {
+                    var def = AvailablePrinters.FirstOrDefault(p => p.IsDefault);
+                    SelectedPrinter = def ?? AvailablePrinters[0];
+                }
+            });
 
             LastPrinterStatus = $"Discovered {AvailablePrinters.Count} installed printer(s). Active: {SelectedPrinter?.Name ?? "None"}";
             Logger?.LogInfo(nameof(ConnectivityViewModel), LastPrinterStatus);

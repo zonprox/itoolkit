@@ -424,16 +424,19 @@ public class IdentityBackupViewModel : ViewModelBase
     private void RefreshAccountsCore()
     {
         var accounts = _identityService.GetLocalAccounts() ?? Array.Empty<LocalAccountItem>();
-        Accounts.Clear();
-        foreach (var acc in accounts)
+        RunOnUiThread(() =>
         {
-            Accounts.Add(acc);
-        }
+            Accounts.Clear();
+            foreach (var acc in accounts)
+            {
+                Accounts.Add(acc);
+            }
 
-        if (SelectedAccount == null && Accounts.Count > 0)
-        {
-            SelectedAccount = Accounts[0];
-        }
+            if (SelectedAccount == null && Accounts.Count > 0)
+            {
+                SelectedAccount = Accounts[0];
+            }
+        });
 
         var admin = _identityService.GetBuiltInAdministrator();
         if (admin != null)

@@ -105,16 +105,15 @@ public class OutlookService : IOutlookService
         }
 
         string defaultSearchKey = @"HKCU\Software\Microsoft\Office\16.0\Outlook\Search";
-        if (_registry.ValueExists(defaultSearchKey, "DefaultStorePath") &&
-            _registry.GetValue(defaultSearchKey, "DefaultStorePath") is string defaultStorePath &&
+        if (_registry.GetValue(defaultSearchKey, "DefaultStorePath") is string defaultStorePath &&
             !string.IsNullOrWhiteSpace(defaultStorePath) &&
             (defaultStorePath.EndsWith(".pst", StringComparison.OrdinalIgnoreCase) ||
              defaultStorePath.EndsWith(".ost", StringComparison.OrdinalIgnoreCase)) &&
-            !files.ContainsKey(defaultStorePath))
+            !files.ContainsKey(defaultStorePath) &&
+            _fileSystem.FileExists(defaultStorePath))
         {
             bool isOst = defaultStorePath.EndsWith(".ost", StringComparison.OrdinalIgnoreCase);
-            bool exists = _fileSystem.FileExists(defaultStorePath);
-            long sz = exists ? _fileSystem.GetFileSize(defaultStorePath) : 0;
+            long sz = _fileSystem.GetFileSize(defaultStorePath);
             files[defaultStorePath] = new MapiDataFileInfo(
                 defaultStorePath,
                 Path.GetFileName(defaultStorePath),
@@ -123,7 +122,7 @@ public class OutlookService : IOutlookService
                 !isOst,
                 sz,
                 defaultSearchKey,
-                exists);
+                true);
         }
 
         // Also discover any data files residing in standard filesystem directories
@@ -164,44 +163,35 @@ public class OutlookService : IOutlookService
 
     private void ScanProfileKeysRecursively(string keyPath, Dictionary<string, MapiDataFileInfo> files)
     {
-        // Check for 001f6700 (Unicode path) or 001e6700 (ANSI path)
+        // Direct GetValue avoids redundant ValueExists open/close cycles per MAPI subkey
         string? discoveredPath = null;
-        if (_registry.ValueExists(keyPath, "001f6700"))
+        var unicodeRaw = _registry.GetValue(keyPath, "001f6700");
+        if (unicodeRaw is byte[] uBytes) discoveredPath = DecodeMapiUnicode(uBytes);
+        else if (unicodeRaw is string uStr) discoveredPath = uStr;
+        else
         {
-            var raw = _registry.GetValue(keyPath, "001f6700");
-            if (raw is byte[] bytes) discoveredPath = DecodeMapiUnicode(bytes);
-            else if (raw is string str) discoveredPath = str;
-        }
-        else if (_registry.ValueExists(keyPath, "001e6700"))
-        {
-            var raw = _registry.GetValue(keyPath, "001e6700");
-            if (raw is byte[] bytes) discoveredPath = DecodeMapiAnsi(bytes);
-            else if (raw is string str) discoveredPath = str;
+            var ansiRaw = _registry.GetValue(keyPath, "001e6700");
+            if (ansiRaw is byte[] aBytes) discoveredPath = DecodeMapiAnsi(aBytes);
+            else if (ansiRaw is string aStr) discoveredPath = aStr;
         }
 
         if (!string.IsNullOrWhiteSpace(discoveredPath) &&
             (discoveredPath.EndsWith(".pst", StringComparison.OrdinalIgnoreCase) ||
-             discoveredPath.EndsWith(".ost", StringComparison.OrdinalIgnoreCase)))
+             discoveredPath.EndsWith(".ost", StringComparison.OrdinalIgnoreCase)) &&
+            _fileSystem.FileExists(discoveredPath))
         {
             string displayName = Path.GetFileName(discoveredPath);
-            if (_registry.ValueExists(keyPath, "001f3001"))
-            {
-                var dVal = _registry.GetValue(keyPath, "001f3001");
-                if (dVal is byte[] dBytes) displayName = DecodeMapiUnicode(dBytes);
-                else if (dVal is string dStr) displayName = dStr;
-            }
+            var dVal = _registry.GetValue(keyPath, "001f3001");
+            if (dVal is byte[] dBytes) displayName = DecodeMapiUnicode(dBytes);
+            else if (dVal is string dStr) displayName = dStr;
 
             string providerName = "Outlook Store";
-            if (_registry.ValueExists(keyPath, "001f3006"))
-            {
-                var pVal = _registry.GetValue(keyPath, "001f3006");
-                if (pVal is byte[] pBytes) providerName = DecodeMapiUnicode(pBytes);
-                else if (pVal is string pStr) providerName = pStr;
-            }
+            var pVal = _registry.GetValue(keyPath, "001f3006");
+            if (pVal is byte[] pBytes) providerName = DecodeMapiUnicode(pBytes);
+            else if (pVal is string pStr) providerName = pStr;
 
             bool isOst = discoveredPath.EndsWith(".ost", StringComparison.OrdinalIgnoreCase);
-            bool exists = _fileSystem.FileExists(discoveredPath);
-            long sz = exists ? _fileSystem.GetFileSize(discoveredPath) : 0;
+            long sz = _fileSystem.GetFileSize(discoveredPath);
 
             files[discoveredPath] = new MapiDataFileInfo(
                 discoveredPath,
@@ -211,7 +201,7 @@ public class OutlookService : IOutlookService
                 !isOst,
                 sz,
                 keyPath,
-                exists);
+                true);
         }
 
         foreach (var subKey in _registry.GetSubKeyNames(keyPath))

@@ -31,6 +31,21 @@ public class IdentityService : IIdentityService
         _logger = logger;
     }
 
+    private static bool IsHiddenBuiltInSystemAccount(string username, string sid)
+    {
+        if (!string.IsNullOrEmpty(sid) &&
+            (sid.EndsWith("-501", StringComparison.Ordinal) ||
+             sid.EndsWith("-503", StringComparison.Ordinal) ||
+             sid.EndsWith("-504", StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        return username.Equals("Guest", StringComparison.OrdinalIgnoreCase) ||
+               username.Equals("DefaultAccount", StringComparison.OrdinalIgnoreCase) ||
+               username.Equals("WDAGUtilityAccount", StringComparison.OrdinalIgnoreCase);
+    }
+
     public IReadOnlyList<LocalAccountItem> GetLocalAccounts()
     {
         _logger?.LogInfo(nameof(IdentityService), "Enumerating local Windows accounts...");
@@ -47,7 +62,7 @@ public class IdentityService : IIdentityService
                 bool disabled = r.TryGetValue("Disabled", out var dVal) && dVal is bool b && b;
                 bool lockout = r.TryGetValue("Lockout", out var lVal) && lVal is bool lb && lb;
 
-                if (!string.IsNullOrEmpty(name))
+                if (!string.IsNullOrEmpty(name) && !IsHiddenBuiltInSystemAccount(name, sid))
                 {
                     bool isBuiltInAdmin = sid.EndsWith("-500");
                     bool isAdmin = isBuiltInAdmin || name.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
@@ -81,6 +96,11 @@ public class IdentityService : IIdentityService
                     var names = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                     foreach (var u in names)
                     {
+                        if (IsHiddenBuiltInSystemAccount(u, string.Empty))
+                        {
+                            continue;
+                        }
+
                         bool isBuiltInAdmin = u.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
                         string mockSid = isBuiltInAdmin ? "S-1-5-21-123456789-123456789-123456789-500" : $"S-1-5-21-123456789-123456789-123456789-{1000 + list.Count}";
                         list.Add(new LocalAccountItem(u, mockSid, true, false, isBuiltInAdmin, isBuiltInAdmin));
@@ -284,10 +304,12 @@ public class IdentityService : IIdentityService
         ArgumentException.ThrowIfNullOrWhiteSpace(domainName);
         _logger?.LogInfo(nameof(IdentityService), $"Testing domain reachability for '{domainName}'...");
 
-        bool dns = _network.PingHost(domainName);
-        bool kerb = _network.TestPort(domainName, 88);
-        bool ldap = _network.TestPort(domainName, 389);
-        bool smb = _network.TestPort(domainName, 445);
+        bool dns = false, kerb = false, ldap = false, smb = false;
+        Parallel.Invoke(
+            () => dns = _network.PingHost(domainName),
+            () => kerb = _network.TestPort(domainName, 88),
+            () => ldap = _network.TestPort(domainName, 389),
+            () => smb = _network.TestPort(domainName, 445));
 
         bool reachable = dns && kerb && ldap;
         string summary = $"Domain '{domainName}': DNS={(dns ? "PASS" : "FAIL")}, Kerberos:88={(kerb ? "OPEN" : "CLOSED")}, LDAP:389={(ldap ? "OPEN" : "CLOSED")}, SMB:445={(smb ? "OPEN" : "CLOSED")}";

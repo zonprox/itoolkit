@@ -44,7 +44,7 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBox Width="130" Height="22" Padding="4,1" Text="{Binding SearchFilter, UpdateSourceTrigger=PropertyChanged}"
+                    <TextBox Width="130" Height="22" Padding="4,1" Text="{Binding SearchFilter, UpdateSourceTrigger=PropertyChanged, Delay=150}"
                              FontSize="11" VerticalContentAlignment="Center"
                              ToolTip="Filter logs by keyword or component" />
                     <ComboBox Width="80" Height="22" Margin="4,0,0,0"

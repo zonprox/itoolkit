@@ -178,16 +178,19 @@ public class SystemHealthService : ISystemHealthService
             }
         }
 
-        // 3. Re-register 35 DLLs
+        // 3. Re-register 35 DLLs with bounded parallelism
         int reRegistered = 0;
-        foreach (var dll in WindowsUpdateDlls)
-        {
-            var res = _processRunner.Run("regsvr32.exe", $"/s {dll}");
-            if (res.ExitCode == 0)
+        Parallel.ForEach(
+            WindowsUpdateDlls,
+            new ParallelOptions { MaxDegreeOfParallelism = 4 },
+            dll =>
             {
-                reRegistered++;
-            }
-        }
+                var res = _processRunner.Run("regsvr32.exe", $"/s {dll}");
+                if (res.ExitCode == 0)
+                {
+                    Interlocked.Increment(ref reRegistered);
+                }
+            });
 
         // 4. Reset Winsock & WinHTTP Proxy
         _processRunner.Run("netsh", "winsock reset");
@@ -576,24 +579,23 @@ public class SystemHealthService : ISystemHealthService
                 {
                     try
                     {
+                        DateTime lastWrite = _fileSystem.GetLastWriteTimeUtc(file);
+                        if (lastWrite > cutoffUtc)
+                        {
+                            filesSkipped++; // Active / recent (<24h); skip before lock probe
+                            continue;
+                        }
+
                         if (_fileSystem.IsFileLocked(file))
                         {
                             filesSkipped++;
                             continue;
                         }
 
-                        DateTime lastWrite = _fileSystem.GetLastWriteTimeUtc(file);
-                        if (lastWrite <= cutoffUtc)
-                        {
-                            long sz = _fileSystem.GetFileSize(file);
-                            _fileSystem.DeleteFile(file);
-                            bytesReclaimed += sz;
-                            filesDeleted++;
-                        }
-                        else
-                        {
-                            filesSkipped++; // Active / recent (<24h)
-                        }
+                        long sz = _fileSystem.GetFileSize(file);
+                        _fileSystem.DeleteFile(file);
+                        bytesReclaimed += sz;
+                        filesDeleted++;
                     }
                     catch
                     {

@@ -711,7 +711,91 @@ public class WindowsOutlookComService : IOutlookComService
                 CloseHeadlessOutlookSession(appObj);
                 WaitForFilesUnlocked(mountedPaths, 3000);
             }
+
+            if (hasTempStores)
+            {
+                PruneOrphanedSandboxMapiRegistryKeys(mountedPaths);
+            }
         }
+    }
+
+    private static void PruneOrphanedSandboxMapiRegistryKeys(IEnumerable<string> mountedPaths)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var tempTargets = mountedPaths
+            .Where(IsTemporaryOrSandboxPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (tempTargets.Count == 0) return;
+
+        string[] profileRoots =
+        {
+            @"Software\Microsoft\Office\16.0\Outlook\Profiles",
+            @"Software\Microsoft\Office\15.0\Outlook\Profiles",
+            @"Software\Microsoft\Windows NT\CurrentVersion\Windows Messaging Subsystem\Profiles"
+        };
+
+        foreach (string rootPath in profileRoots)
+        {
+            try
+            {
+                using var rootKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(rootPath, writable: true);
+                if (rootKey != null)
+                {
+                    PruneMapiSubKeysRecursively(rootKey, tempTargets);
+                }
+            }
+            catch
+            {
+                // Best-effort cleanup of orphaned MAPI sandbox keys
+            }
+        }
+    }
+
+    private static void PruneMapiSubKeysRecursively(Microsoft.Win32.RegistryKey parentKey, HashSet<string> tempTargets)
+    {
+        foreach (string subName in parentKey.GetSubKeyNames())
+        {
+            bool shouldDelete = false;
+            try
+            {
+                using var subKey = parentKey.OpenSubKey(subName, writable: true);
+                if (subKey == null) continue;
+
+                string? pstPath = ReadMapiRegistryPath(subKey, "001f6700", unicode: true)
+                    ?? ReadMapiRegistryPath(subKey, "001e6700", unicode: false);
+
+                if (!string.IsNullOrWhiteSpace(pstPath) &&
+                    (tempTargets.Contains(pstPath) || IsTemporaryOrSandboxPath(pstPath)))
+                {
+                    shouldDelete = true;
+                }
+                else
+                {
+                    PruneMapiSubKeysRecursively(subKey, tempTargets);
+                }
+            }
+            catch
+            {
+                // Ignore restricted subkeys
+            }
+
+            if (shouldDelete)
+            {
+                try { parentKey.DeleteSubKeyTree(subName, throwOnMissingSubKey: false); } catch { }
+            }
+        }
+    }
+
+    private static string? ReadMapiRegistryPath(Microsoft.Win32.RegistryKey key, string valueName, bool unicode)
+    {
+        object? raw = key.GetValue(valueName);
+        if (raw is string s) return s.Trim('\0');
+        if (raw is byte[] bytes && bytes.Length > 0)
+        {
+            return (unicode ? System.Text.Encoding.Unicode.GetString(bytes) : System.Text.Encoding.ASCII.GetString(bytes)).Trim('\0');
+        }
+        return null;
     }
 
     private static void WaitForFilesUnlocked(IEnumerable<string> paths, int timeoutMs)

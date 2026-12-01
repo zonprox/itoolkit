@@ -61,6 +61,18 @@ public abstract class ViewModelBase : INotifyPropertyChanged
         set => SetProperty(ref _statusMessage, value);
     }
 
+    protected void RunOnUiThread(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (_uiContext != null && SynchronizationContext.Current != _uiContext)
+        {
+            _uiContext.Send(_ => action(), null);
+            return;
+        }
+
+        action();
+    }
+
     protected virtual void OnPropertyChanged([CallerMemberName] string? propertyName = null)
     {
         if (_uiContext != null && SynchronizationContext.Current != _uiContext)
@@ -101,7 +113,8 @@ public abstract class ViewModelBase : INotifyPropertyChanged
             StatusMessage = $"Running {operationName}...";
             Logger?.LogInfo(GetType().Name, $"Starting operation: {operationName}...");
 
-            await action();
+            // Offload execution to ThreadPool so synchronous service/process/WMI/disk calls never freeze the WPF UI thread.
+            await Task.Run(action);
 
             StatusMessage = $"{operationName} completed successfully.";
             Logger?.LogSuccess(GetType().Name, $"{operationName} completed successfully.");

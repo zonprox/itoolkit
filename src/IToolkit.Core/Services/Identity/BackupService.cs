@@ -12,6 +12,7 @@ using IToolkit.Core.Safety;
 public class BackupService : IBackupService
 {
     public const string ManifestFileName = "iToolKit_Backup_Manifest.json";
+    private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
 
     public static readonly string[] BrowserProcessNames = { "chrome", "msedge" };
     public static readonly string[] ProfileLockingProcessNames =
@@ -78,16 +79,13 @@ public class BackupService : IBackupService
 
     private string ResolveShellFolder(string keyPath, string valueName, string fallbackPath, string profileDir, string user)
     {
-        if (_registry.KeyExists(keyPath) && _registry.ValueExists(keyPath, valueName))
+        var raw = _registry.GetValue(keyPath, valueName)?.ToString();
+        if (!string.IsNullOrWhiteSpace(raw))
         {
-            var raw = _registry.GetValue(keyPath, valueName)?.ToString();
-            if (!string.IsNullOrWhiteSpace(raw))
-            {
-                string expanded = raw
-                    .Replace("%USERPROFILE%", profileDir, StringComparison.OrdinalIgnoreCase)
-                    .Replace("%USERNAME%", user, StringComparison.OrdinalIgnoreCase);
-                return Environment.ExpandEnvironmentVariables(expanded);
-            }
+            string expanded = raw
+                .Replace("%USERPROFILE%", profileDir, StringComparison.OrdinalIgnoreCase)
+                .Replace("%USERNAME%", user, StringComparison.OrdinalIgnoreCase);
+            return Environment.ExpandEnvironmentVariables(expanded);
         }
         return fallbackPath;
     }
@@ -276,24 +274,33 @@ public class BackupService : IBackupService
 
         if (_fileSystem.DirectoryExists(sourceDirectory))
         {
-            var files = _fileSystem.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories);
-            foreach (var f in files)
-            {
-                if (f.EndsWith(ManifestFileName, StringComparison.OrdinalIgnoreCase)) continue;
+            string normRoot = sourceDirectory.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+            var files = _fileSystem.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories)
+                .Where(f => !f.EndsWith(ManifestFileName, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
-                string normRoot = sourceDirectory.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-                string normFile = f.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-                string rel = Path.GetRelativePath(normRoot, normFile).Replace('\\', '/');
-                long sz = _fileSystem.GetFileSize(f);
-                string hash = _resourceGuard.ComputeSha256(f);
+            var results = new BackupManifestItem[files.Count];
+            Parallel.For(
+                0,
+                files.Count,
+                new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) },
+                i =>
+                {
+                    string f = files[i];
+                    string normFile = f.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+                    string rel = Path.GetRelativePath(normRoot, normFile).Replace('\\', '/');
+                    long sz = _fileSystem.GetFileSize(f);
+                    string hash = _resourceGuard.ComputeSha256(f);
 
-                entries.Add(new BackupManifestItem(rel, hash, sz));
-                totalSize += sz;
-            }
+                    results[i] = new BackupManifestItem(rel, hash, sz);
+                    Interlocked.Add(ref totalSize, sz);
+                });
+
+            entries.AddRange(results);
         }
 
         var manifest = new BackupManifestData(DateTime.UtcNow, sourceDirectory, totalSize, entries);
-        string json = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
+        string json = JsonSerializer.Serialize(manifest, IndentedJsonOptions);
 
         string? dir = Path.GetDirectoryName(manifestOutputPath);
         if (!string.IsNullOrEmpty(dir)) _fileSystem.CreateDirectory(dir);
@@ -322,41 +329,46 @@ public class BackupService : IBackupService
             throw new InvalidOperationException("Failed to deserialize backup manifest.");
         }
 
-        var missing = new List<string>();
-        var corrupted = new List<string>();
+        string normTarget = targetDirectory.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+        var missing = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var corrupted = new System.Collections.Concurrent.ConcurrentBag<string>();
         int matched = 0;
 
-        foreach (var item in manifest.Files)
-        {
-            string normRel = item.RelativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-            string normTarget = targetDirectory.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-            string fullPath = Path.Combine(normTarget, normRel);
-
-            if (!_fileSystem.FileExists(fullPath))
+        Parallel.ForEach(
+            manifest.Files,
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) },
+            item =>
             {
-                missing.Add(item.RelativePath);
-                continue;
-            }
+                string normRel = item.RelativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+                string fullPath = Path.Combine(normTarget, normRel);
 
-            long currentSz = _fileSystem.GetFileSize(fullPath);
-            if (currentSz != item.SizeBytes)
-            {
-                corrupted.Add(item.RelativePath);
-                continue;
-            }
+                if (!_fileSystem.FileExists(fullPath))
+                {
+                    missing.Add(item.RelativePath);
+                    return;
+                }
 
-            string currentHash = _resourceGuard.ComputeSha256(fullPath);
-            if (!string.Equals(currentHash, item.Sha256Hash, StringComparison.OrdinalIgnoreCase))
-            {
-                corrupted.Add(item.RelativePath);
-                continue;
-            }
+                long currentSz = _fileSystem.GetFileSize(fullPath);
+                if (currentSz != item.SizeBytes)
+                {
+                    corrupted.Add(item.RelativePath);
+                    return;
+                }
 
-            matched++;
-        }
+                string currentHash = _resourceGuard.ComputeSha256(fullPath);
+                if (!string.Equals(currentHash, item.Sha256Hash, StringComparison.OrdinalIgnoreCase))
+                {
+                    corrupted.Add(item.RelativePath);
+                    return;
+                }
 
-        bool isIntact = missing.Count == 0 && corrupted.Count == 0;
-        return new BackupValidationResult(matched, corrupted.Count, missing.Count, isIntact, missing, corrupted);
+                Interlocked.Increment(ref matched);
+            });
+
+        var missingList = missing.ToList();
+        var corruptedList = corrupted.ToList();
+        bool isIntact = missingList.Count == 0 && corruptedList.Count == 0;
+        return new BackupValidationResult(matched, corruptedList.Count, missingList.Count, isIntact, missingList, corruptedList);
     }
 
     public ProfileRestoreResult RestoreProfileData(string backupDirectory, string manifestPath, string? targetUser = null)

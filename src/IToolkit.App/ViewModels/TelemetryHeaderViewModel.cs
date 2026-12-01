@@ -12,6 +12,9 @@ public class TelemetryHeaderViewModel : ViewModelBase, IDisposable
     private readonly ISystemTelemetryService _telemetryService;
     private readonly SynchronizationContext? _uiContext;
     private Timer? _pollingTimer;
+    private int _isRefreshing;
+
+    public event Action<TelemetrySnapshot>? SnapshotUpdated;
 
     private string _osDescription = "Windows 11 / 10 64-bit";
     private string _osBuild = "Detecting...";
@@ -100,14 +103,24 @@ public class TelemetryHeaderViewModel : ViewModelBase, IDisposable
 
     public async Task RefreshTelemetryAsync()
     {
+        if (Interlocked.CompareExchange(ref _isRefreshing, 1, 0) != 0)
+        {
+            return;
+        }
+
         try
         {
             var snapshot = await _telemetryService.GetSnapshotAsync();
             UpdateFromSnapshot(snapshot);
+            SnapshotUpdated?.Invoke(snapshot);
         }
         catch
         {
             // Suppress background poll errors
+        }
+        finally
+        {
+            Volatile.Write(ref _isRefreshing, 0);
         }
     }
 

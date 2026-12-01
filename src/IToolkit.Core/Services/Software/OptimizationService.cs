@@ -41,15 +41,19 @@ public class OptimizationService : IOptimizationService
     {
         _logger?.LogInfo(nameof(OptimizationService), "Checking Winget installation and repository health...");
 
-        var verRes = _processRunner.Run("winget.exe", "--version");
-        if (verRes.ExitCode != 0)
+        ProcessExecutionResult? verRes = null;
+        ProcessExecutionResult? srcRes = null;
+        Parallel.Invoke(
+            () => verRes = _processRunner.Run("winget.exe", "--version"),
+            () => srcRes = _processRunner.Run("winget.exe", "source list"));
+
+        if (verRes == null || verRes.ExitCode != 0)
         {
             return new WingetStatus(false, string.Empty, false, false, "winget.exe not found or failed to return version.");
         }
 
         string version = verRes.StandardOutput.Trim();
-        var srcRes = _processRunner.Run("winget.exe", "source list");
-        bool sourceListValid = srcRes.ExitCode == 0 && srcRes.StandardOutput.Contains("winget", StringComparison.OrdinalIgnoreCase);
+        bool sourceListValid = srcRes != null && srcRes.ExitCode == 0 && srcRes.StandardOutput.Contains("winget", StringComparison.OrdinalIgnoreCase);
 
         bool healthy = sourceListValid && !string.IsNullOrEmpty(version);
         return new WingetStatus(true, version, sourceListValid, healthy, healthy ? "Winget is healthy." : "Winget source list requires reset.");

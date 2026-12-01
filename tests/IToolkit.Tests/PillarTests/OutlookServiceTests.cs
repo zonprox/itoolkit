@@ -66,6 +66,27 @@ public class OutlookServiceTests
     }
 
     [Fact]
+    public void DiscoverDataFiles_SkipsMissingOrOrphanedRegistryPstEntries()
+    {
+        string profileKey = @"HKCU\Software\Microsoft\Office\16.0\Outlook\Profiles\Outlook\9375CFF0413111d3B88A00104B2A6676";
+        _registry.CreateKey(profileKey);
+
+        string ghostPstPath = @"C:\Users\John\AppData\Local\Temp\iToolKit_LiveWinSandbox_old\NewDefault2026.pst";
+        _registry.SetValue(profileKey, "001f6700", Encoding.Unicode.GetBytes(ghostPstPath + "\0"), RegistryValueKind.Binary);
+
+        string realPstKey = profileKey + @"\00000002";
+        string realPstPath = @"C:\Users\John\Documents\Outlook Files\Real.pst";
+        _registry.CreateKey(realPstKey);
+        _registry.SetValue(realPstKey, "001f6700", Encoding.Unicode.GetBytes(realPstPath + "\0"), RegistryValueKind.Binary);
+        _fileSystem.WriteAllBytes(realPstPath, new byte[2048]);
+
+        var files = _service.DiscoverDataFiles();
+
+        Assert.DoesNotContain(files, f => f.FilePath.Equals(ghostPstPath, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(files, f => f.FilePath.Equals(realPstPath, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void QuickMailAndCacheRepair_PurgesRoamCache_StrictlyPreservingAutoComplete()
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

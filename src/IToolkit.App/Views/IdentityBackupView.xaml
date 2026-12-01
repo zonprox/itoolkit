@@ -10,83 +10,52 @@
              HorizontalContentAlignment="Stretch"
              VerticalContentAlignment="Stretch">
 
-    <Grid Margin="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-        <TabControl HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <!-- Tab 1: Local Accounts & Built-in Admin -->
+    <Grid Margin="12" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Compact Page Header -->
+        <DockPanel Grid.Row="0" Margin="2,0,2,10" LastChildFill="True">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                <StackPanel>
+                    <TextBlock Text="Identity &amp; Backup" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="Manage local accounts, SID -500 recovery, Active Directory checks, and verified profile backups."
+                               FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </DockPanel>
+
+        <TabControl Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <!-- Tab 1: Local Accounts -->
             <TabItem Header="Local Accounts &amp; Built-in Admin">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="0,8,0,12">
-                        <GroupBox Header="Global System Administrator Fixes (SID -500 Recovery)" Margin="0,0,0,8">
+                    <StackPanel Margin="0,10,0,12">
+                        <!-- Primary: Local Accounts Directory Card -->
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
                             <StackPanel>
-                                <WrapPanel Margin="0,0,0,10">
-                                    <Button Content="Enable Built-in Admin" Command="{Binding EnableBuiltInAdminCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,12,6" />
-                                    <TextBlock Text="{Binding BuiltInAdminName, StringFormat='Account: {0}'}"
-                                               VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,6" />
-                                </WrapPanel>
-
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" MinWidth="150" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="New Admin Password:" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                    <TextBox Grid.Column="1" Text="{Binding NewAdminPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                                    <Button Grid.Column="2" Content="Reset Admin Password" Command="{Binding ResetAdminPasswordCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" />
-                                </Grid>
-                            </StackPanel>
-                        </GroupBox>
-
-                        <GroupBox Header="Create Local User Account" Margin="0,0,0,8">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="8" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="8" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" MinWidth="150" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" MinWidth="110" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Username:" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding NewAccountUsername, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         VerticalContentAlignment="Center" Margin="0,0,14,0" />
-
-                                <TextBlock Grid.Row="0" Grid.Column="2" Text="Password:" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBox Grid.Row="0" Grid.Column="3" Text="{Binding NewAccountPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         VerticalContentAlignment="Center" />
-
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Description / Full Name:" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3"
-                                         Text="{Binding NewAccountDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         VerticalContentAlignment="Center" />
-
-                                <CheckBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
-                                          Content="Grant Administrator Privileges (Administrators Group)"
-                                          IsChecked="{Binding NewAccountIsAdmin, Mode=TwoWay}" VerticalAlignment="Center" />
-                                <Button Grid.Row="4" Grid.Column="3" Content="Create Local Account" Command="{Binding CreateAccountCommand}"
-                                        IsEnabled="{Binding IsNotBusy}" HorizontalAlignment="Right" />
-                            </Grid>
-                        </GroupBox>
-
-                        <GroupBox Header="Local Accounts Directory">
-                            <StackPanel>
-                                <WrapPanel Margin="0,0,0,8">
-                                    <Button Content="Refresh Accounts" Command="{Binding RefreshAccountsCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
-                                </WrapPanel>
+                                <DockPanel LastChildFill="True" Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" Content="Refresh Accounts" Command="{Binding RefreshAccountsCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" VerticalAlignment="Center" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Local Accounts Directory" FontSize="13" FontWeight="SemiBold" />
+                                        <TextBlock Text="Active local user accounts and built-in Administrator (hidden system accounts filtered)."
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
 
                                 <DataGrid ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
-                                          AutoGenerateColumns="False" CanUserAddRows="False" MinHeight="160" Margin="0,0,0,8">
+                                          AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" MinHeight="140" MaxHeight="220" Margin="0,0,0,8"
+                                          EnableRowVirtualization="True"
+                                          VirtualizingPanel.IsVirtualizing="True"
+                                          VirtualizingPanel.VirtualizationMode="Recycling">
                                     <DataGrid.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="Manage Account..." Command="{Binding ManageAccountCommand}" CommandParameter="{Binding SelectedAccount}" />
@@ -95,11 +64,11 @@
                                     </DataGrid.ContextMenu>
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="160" />
-                                        <DataGridTextColumn Header="Enabled" Binding="{Binding IsEnabled}" Width="80" />
-                                        <DataGridTextColumn Header="Locked" Binding="{Binding IsLocked}" Width="80" />
-                                        <DataGridTextColumn Header="Admin" Binding="{Binding IsAdmin}" Width="80" />
+                                        <DataGridTextColumn Header="Enabled" Binding="{Binding IsEnabled}" Width="75" />
+                                        <DataGridTextColumn Header="Locked" Binding="{Binding IsLocked}" Width="75" />
+                                        <DataGridTextColumn Header="Admin" Binding="{Binding IsAdmin}" Width="75" />
                                         <DataGridTextColumn Header="SID" Binding="{Binding Sid}" Width="*" />
-                                        <DataGridTemplateColumn Header="Actions" Width="100">
+                                        <DataGridTemplateColumn Header="Actions" Width="95">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <Button Content="Manage"
@@ -111,70 +80,176 @@
                                     </DataGrid.Columns>
                                 </DataGrid>
 
-                                <TextBlock Text="{Binding LastIdentityStatus, StringFormat='Identity Status: {0}'}" FontSize="11" Opacity="0.75" />
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,6">
+                                    <TextBlock Text="{Binding LastIdentityStatus, StringFormat='Identity Status: {0}'}"
+                                               FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Border>
                             </StackPanel>
-                        </GroupBox>
+                        </Border>
+
+                        <!-- Built-in Administrator (SID -500) Recovery Card -->
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel LastChildFill="True" Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" Content="Enable Built-in Admin" Command="{Binding EnableBuiltInAdminCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" VerticalAlignment="Center" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Built-in Administrator Recovery (SID -500)" FontSize="12" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding BuiltInAdminName, StringFormat='Account: {0}'}"
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="New Admin Password" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" Text="{Binding NewAdminPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                                    <Button Grid.Column="2" Content="Reset Password" Command="{Binding ResetAdminPasswordCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Create Local Account Card -->
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12">
+                            <StackPanel>
+                                <TextBlock Text="Create New Local User Account" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="10" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Username" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding NewAccountUsername, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             VerticalContentAlignment="Center" Margin="0,0,14,0" />
+
+                                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Password" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="0" Grid.Column="3" Text="{Binding NewAccountPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             VerticalContentAlignment="Center" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Full Name / Note" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3"
+                                             Text="{Binding NewAccountDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             VerticalContentAlignment="Center" />
+
+                                    <CheckBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
+                                              Content="Grant Administrator Privileges (Administrators Group)"
+                                              IsChecked="{Binding NewAccountIsAdmin, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <Button Grid.Row="4" Grid.Column="3" Content="Create Account" Command="{Binding CreateAccountCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" HorizontalAlignment="Right" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- Tab 2: Active Directory Domain Reachability -->
+            <!-- Tab 2: Active Directory -->
             <TabItem Header="Active Directory Domain Reachability">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="0,8,0,12">
-                        <GroupBox Header="Zero-RSAT Active Directory Domain Reachability" Margin="0,0,0,8">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" MinWidth="150" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Domain / Workgroup:" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBox Grid.Column="1" Text="{Binding DomainTestName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                                <Button Grid.Column="2" Content="Test Reachability" Command="{Binding TestDomainReachabilityCommand}"
-                                        IsEnabled="{Binding IsNotBusy}" />
-                            </Grid>
-                        </GroupBox>
-
-                        <GroupBox Header="Domain User Account Unlock">
+                    <StackPanel Margin="0,10,0,12">
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
                             <StackPanel>
-                                <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Zero-RSAT Domain Reachability Test" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                <TextBlock Text="Tests DNS, Kerberos (88), LDAP (389), and SMB (445) ports in parallel."
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+                                <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" MinWidth="150" />
+                                        <ColumnDefinition Width="140" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Domain User SAM Name:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="0" Text="Domain / Host" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" Text="{Binding DomainTestName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                                    <Button Grid.Column="2" Content="Test Reachability" Command="{Binding TestDomainReachabilityCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12">
+                            <StackPanel>
+                                <TextBlock Text="Domain User Account Unlock" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                <TextBlock Text="Unlocks a locked Active Directory user account without RSAT tools."
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="User SAM Name" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                     <TextBox Grid.Column="1" Text="{Binding DomainUserSamName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              VerticalContentAlignment="Center" Margin="0,0,8,0" />
                                     <Button Grid.Column="2" Content="Unlock Domain User" Command="{Binding UnlockDomainUserCommand}"
                                             IsEnabled="{Binding IsNotBusy}" />
                                 </Grid>
 
-                                <TextBlock Text="{Binding LastIdentityStatus, StringFormat='Diagnostics: {0}'}" FontSize="11" Opacity="0.75" />
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,6">
+                                    <TextBlock Text="{Binding LastIdentityStatus, StringFormat='Diagnostics: {0}'}"
+                                               FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Border>
                             </StackPanel>
-                        </GroupBox>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- Tab 3: User Profile Backup & Restore -->
+            <!-- Tab 3: Backup & Restore -->
             <TabItem Header="User Profile Backup &amp; Restore">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="0,8,0,12">
-                        <GroupBox Header="User Profile Backup &amp; SHA-256 Manifest" Margin="0,0,0,8">
+                    <StackPanel Margin="0,10,0,12">
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
                             <StackPanel>
+                                <TextBlock Text="User Profile Backup &amp; SHA-256 Manifest" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                <TextBlock Text="Backs up user folders via multi-threaded Robocopy with optional bookmarks, certificates, and SHA-256 verification."
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" MinWidth="150" />
+                                        <ColumnDefinition Width="140" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Backup Destination:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="0" Text="Destination Folder" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                     <TextBox Grid.Column="1" Text="{Binding BackupDestinationDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              VerticalContentAlignment="Center" Margin="0,0,8,0" />
                                     <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseBackupDestinationCommand}"
@@ -183,30 +258,41 @@
                                             IsEnabled="{Binding IsNotBusy}" ToolTip="Open backup destination in Explorer" />
                                 </Grid>
 
-                                <WrapPanel Margin="0,0,0,10">
-                                    <CheckBox Content="Export Browser Bookmarks" IsChecked="{Binding IncludeBookmarks, Mode=TwoWay}" Margin="0,0,16,6" />
-                                    <CheckBox Content="Export Personal Certificates (PFX)" IsChecked="{Binding IncludeCertificates, Mode=TwoWay}" Margin="0,0,16,6" />
-                                    <CheckBox Content="Mirror Sync (/MIR: purge destination differences)" IsChecked="{Binding RobocopyMirror, Mode=TwoWay}" Margin="0,0,16,6" />
-                                    <CheckBox Content="Generate SHA-256 Manifest" IsChecked="{Binding CreateManifest, Mode=TwoWay}" Margin="0,0,0,6" />
-                                </WrapPanel>
+                                <UniformGrid Columns="2" Margin="0,0,0,10">
+                                    <CheckBox Content="Export Browser Bookmarks (Chrome / Edge)" IsChecked="{Binding IncludeBookmarks, Mode=TwoWay}" Margin="0,0,8,6" />
+                                    <CheckBox Content="Export Personal Certificates (PFX)" IsChecked="{Binding IncludeCertificates, Mode=TwoWay}" Margin="0,0,0,6" />
+                                    <CheckBox Content="Mirror Sync (/MIR: purge destination extras)" IsChecked="{Binding RobocopyMirror, Mode=TwoWay}" Margin="0,0,8,0" />
+                                    <CheckBox Content="Generate SHA-256 Integrity Manifest" IsChecked="{Binding CreateManifest, Mode=TwoWay}" />
+                                </UniformGrid>
 
                                 <Button Content="Execute Profile Backup" Command="{Binding ExecuteProfileBackupCommand}"
-                                        IsEnabled="{Binding IsNotBusy}" HorizontalAlignment="Left" Margin="0,0,0,8" />
+                                        IsEnabled="{Binding IsNotBusy}" HorizontalAlignment="Left" Margin="0,0,0,10" />
 
-                                <TextBlock Text="{Binding LastBackupStatus, StringFormat='Backup Status: {0}'}" FontSize="11" Opacity="0.75" />
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,6">
+                                    <TextBlock Text="{Binding LastBackupStatus, StringFormat='Backup Status: {0}'}"
+                                               FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Border>
                             </StackPanel>
-                        </GroupBox>
+                        </Border>
 
-                        <GroupBox Header="Profile Restore &amp; Manifest Verification">
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12">
                             <StackPanel>
+                                <TextBlock Text="Profile Restore &amp; Manifest Verification" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                <TextBlock Text="Verifies backup integrity against SHA-256 manifest before restoring profile files."
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" MinWidth="150" />
+                                        <ColumnDefinition Width="140" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Restore Source Folder:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="0" Text="Restore Source" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                     <TextBox Grid.Column="1" Text="{Binding RestoreBackupDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              VerticalContentAlignment="Center" Margin="0,0,8,0" />
                                     <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseRestoreBackupCommand}"
@@ -216,20 +302,21 @@
                                 </Grid>
 
                                 <WrapPanel>
-                                    <Button Content="Validate Backup Manifest" Command="{Binding ValidateBackupManifestCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
+                                    <Button Content="Validate Manifest" Command="{Binding ValidateBackupManifestCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,0" />
                                     <Button Content="Restore Profile Data" Command="{Binding RestoreProfileCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
+                                            IsEnabled="{Binding IsNotBusy}" />
                                 </WrapPanel>
                             </StackPanel>
-                        </GroupBox>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
         </TabControl>
 
         <!-- Modal Overlay for Per-Account Management -->
-        <Grid Visibility="{Binding IsManageAccountOpen, Converter={StaticResource BoolToVisConverter}}"
+        <Grid Grid.RowSpan="2"
+              Visibility="{Binding IsManageAccountOpen, Converter={StaticResource BoolToVisConverter}}"
               Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
               HorizontalAlignment="Stretch"
               VerticalAlignment="Stretch"

@@ -323,13 +323,16 @@ public class AppManagementViewModel : ViewModelBase
             SearchStatusText = $"Searching Windows Package Manager for '{query}'...";
             var packages = await _appInstallerService.SearchPackagesAsync(query);
 
-            SearchResults.Clear();
-            foreach (var package in packages)
+            RunOnUiThread(() =>
             {
-                WingetPackageViewModel vm = null!;
-                vm = new WingetPackageViewModel(package, async () => await InstallAppAsync(package.Id, package.Name, vm));
-                SearchResults.Add(vm);
-            }
+                SearchResults.Clear();
+                foreach (var package in packages)
+                {
+                    WingetPackageViewModel vm = null!;
+                    vm = new WingetPackageViewModel(package, async () => await InstallAppAsync(package.Id, package.Name, vm));
+                    SearchResults.Add(vm);
+                }
+            });
 
             SearchStatusText = SearchResults.Count > 0
                 ? $"Found {SearchResults.Count} package(s) matching '{query}'."
@@ -371,31 +374,34 @@ public class AppManagementViewModel : ViewModelBase
 
     public void ApplyInstalledFilter()
     {
-        InstalledApps.Clear();
+        RunOnUiThread(() =>
+        {
+            InstalledApps.Clear();
 
-        IEnumerable<InstalledAppViewModel> filtered = _allInstalledApps;
-        if (!string.IsNullOrWhiteSpace(InstalledFilterQuery))
-        {
-            string filter = InstalledFilterQuery.Trim();
-            filtered = _allInstalledApps.Where(a =>
-                (a.Name?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (a.Id?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (a.Source?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false));
-        }
+            IEnumerable<InstalledAppViewModel> filtered = _allInstalledApps;
+            if (!string.IsNullOrWhiteSpace(InstalledFilterQuery))
+            {
+                string filter = InstalledFilterQuery.Trim();
+                filtered = _allInstalledApps.Where(a =>
+                    (a.Name?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (a.Id?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (a.Source?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false));
+            }
 
-        foreach (var item in filtered)
-        {
-            InstalledApps.Add(item);
-        }
+            foreach (var item in filtered)
+            {
+                InstalledApps.Add(item);
+            }
 
-        if (string.IsNullOrWhiteSpace(InstalledFilterQuery))
-        {
-            InstalledStatusText = $"Loaded {_allInstalledApps.Count} installed application(s).";
-        }
-        else
-        {
-            InstalledStatusText = $"Showing {InstalledApps.Count} of {_allInstalledApps.Count} installed application(s).";
-        }
+            if (string.IsNullOrWhiteSpace(InstalledFilterQuery))
+            {
+                InstalledStatusText = $"Loaded {_allInstalledApps.Count} installed application(s).";
+            }
+            else
+            {
+                InstalledStatusText = $"Showing {InstalledApps.Count} of {_allInstalledApps.Count} installed application(s).";
+            }
+        });
     }
 
     public async Task CheckUpdatesAsync()
@@ -407,13 +413,16 @@ public class AppManagementViewModel : ViewModelBase
             UpdatesStatusText = "Scanning for available package updates...";
             var updates = await _appInstallerService.GetAvailableUpdatesAsync();
 
-            AvailableUpdates.Clear();
-            foreach (var update in updates)
+            RunOnUiThread(() =>
             {
-                AppUpdateViewModel vm = null!;
-                vm = new AppUpdateViewModel(update, async () => await UpdateAppAsync(update.Id, update.Name, vm));
-                AvailableUpdates.Add(vm);
-            }
+                AvailableUpdates.Clear();
+                foreach (var update in updates)
+                {
+                    AppUpdateViewModel vm = null!;
+                    vm = new AppUpdateViewModel(update, async () => await UpdateAppAsync(update.Id, update.Name, vm));
+                    AvailableUpdates.Add(vm);
+                }
+            });
 
             UpdatesStatusText = AvailableUpdates.Count > 0
                 ? $"Found {AvailableUpdates.Count} available package update(s)."
@@ -533,29 +542,32 @@ public class AppManagementViewModel : ViewModelBase
                     var result = await _appInstallerService.UninstallWingetPackageAsync(packageId);
                     if (result != null && result.Success)
                     {
-                        if (targetVm != null)
+                        RunOnUiThread(() =>
                         {
-                            targetVm.Status = "Uninstalled";
-                            _allInstalledApps.Remove(targetVm);
-                            InstalledApps.Remove(targetVm);
-                        }
+                            if (targetVm != null)
+                            {
+                                targetVm.Status = "Uninstalled";
+                                _allInstalledApps.Remove(targetVm);
+                                InstalledApps.Remove(targetVm);
+                            }
 
-                        _allInstalledApps.RemoveAll(a => string.Equals(a.Id, packageId, StringComparison.OrdinalIgnoreCase));
-                        var uiItem = InstalledApps.FirstOrDefault(a => string.Equals(a.Id, packageId, StringComparison.OrdinalIgnoreCase));
-                        if (uiItem != null)
-                        {
-                            InstalledApps.Remove(uiItem);
-                        }
+                            _allInstalledApps.RemoveAll(a => string.Equals(a.Id, packageId, StringComparison.OrdinalIgnoreCase));
+                            var uiItem = InstalledApps.FirstOrDefault(a => string.Equals(a.Id, packageId, StringComparison.OrdinalIgnoreCase));
+                            if (uiItem != null)
+                            {
+                                InstalledApps.Remove(uiItem);
+                            }
 
-                        var matchingUpdate = AvailableUpdates.FirstOrDefault(u => string.Equals(u.Id, packageId, StringComparison.OrdinalIgnoreCase));
-                        if (matchingUpdate != null)
-                        {
-                            AvailableUpdates.Remove(matchingUpdate);
-                            UpdatesStatusText = AvailableUpdates.Count > 0
-                                ? $"Found {AvailableUpdates.Count} available package update(s)."
-                                : "All installed applications are up to date.";
-                            UpgradeAllAppsCommand.RaiseCanExecuteChanged();
-                        }
+                            var matchingUpdate = AvailableUpdates.FirstOrDefault(u => string.Equals(u.Id, packageId, StringComparison.OrdinalIgnoreCase));
+                            if (matchingUpdate != null)
+                            {
+                                AvailableUpdates.Remove(matchingUpdate);
+                                UpdatesStatusText = AvailableUpdates.Count > 0
+                                    ? $"Found {AvailableUpdates.Count} available package update(s)."
+                                    : "All installed applications are up to date.";
+                                UpgradeAllAppsCommand.RaiseCanExecuteChanged();
+                            }
+                        });
 
                         StatusMessage = $"Successfully uninstalled {appName}.";
                         OperationProgress = 100;
@@ -621,17 +633,20 @@ public class AppManagementViewModel : ViewModelBase
                     var result = await _appInstallerService.UpgradeWingetPackageAsync(packageId);
                     if (result != null && result.Success)
                     {
-                        if (targetVm != null)
+                        RunOnUiThread(() =>
                         {
-                            targetVm.Status = "Updated";
-                            AvailableUpdates.Remove(targetVm);
-                        }
+                            if (targetVm != null)
+                            {
+                                targetVm.Status = "Updated";
+                                AvailableUpdates.Remove(targetVm);
+                            }
 
-                        var uiItem = AvailableUpdates.FirstOrDefault(u => string.Equals(u.Id, packageId, StringComparison.OrdinalIgnoreCase));
-                        if (uiItem != null)
-                        {
-                            AvailableUpdates.Remove(uiItem);
-                        }
+                            var uiItem = AvailableUpdates.FirstOrDefault(u => string.Equals(u.Id, packageId, StringComparison.OrdinalIgnoreCase));
+                            if (uiItem != null)
+                            {
+                                AvailableUpdates.Remove(uiItem);
+                            }
+                        });
 
                         StatusMessage = $"Successfully updated {appName}.";
                         OperationProgress = 100;
@@ -699,7 +714,7 @@ public class AppManagementViewModel : ViewModelBase
                     {
                         successful++;
                         item.Status = "Updated";
-                        AvailableUpdates.Remove(item);
+                        RunOnUiThread(() => AvailableUpdates.Remove(item));
                     }
                     else
                     {

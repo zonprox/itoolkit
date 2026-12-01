@@ -22,6 +22,7 @@ public class DashboardViewModel : ViewModelBase, IDisposable
     private readonly ISystemTelemetryService? _telemetryService;
     private readonly SynchronizationContext? _uiContext;
     private Timer? _pollingTimer;
+    private int _isRefreshing;
 
     private string _systemHealthStatus = "Ready";
     private string _officeStatus = "Ready";
@@ -184,7 +185,18 @@ public class DashboardViewModel : ViewModelBase, IDisposable
         StopPolling();
         if (_telemetryService != null)
         {
-            _pollingTimer = new Timer(async _ => await RefreshTelemetryAsync(), null, 0, intervalMs);
+            _pollingTimer = new Timer(async _ =>
+            {
+                if (Interlocked.CompareExchange(ref _isRefreshing, 1, 0) != 0) return;
+                try
+                {
+                    await RefreshTelemetryAsync();
+                }
+                finally
+                {
+                    Volatile.Write(ref _isRefreshing, 0);
+                }
+            }, null, 0, intervalMs);
         }
     }
 

@@ -39,20 +39,17 @@ public class ConnectivityService : IConnectivityService
     {
         _logger?.LogInfo(nameof(ConnectivityService), "Flushing local DNS cache...");
         bool netOk = _network.FlushDns();
-        var procRes = _processRunner.Run("ipconfig.exe", "/flushdns");
-        _processRunner.Run("ipconfig.exe", "/registerdns");
-        return netOk || procRes.ExitCode == 0;
+        var regRes = _processRunner.Run("ipconfig.exe", "/registerdns");
+        return netOk || regRes.ExitCode == 0;
     }
 
     public bool ReleaseRenewDhcp()
     {
         _logger?.LogInfo(nameof(ConnectivityService), "Releasing and renewing DHCP leases...");
         bool netOk = _network.ReleaseRenewDhcp();
-        var rel = _processRunner.Run("ipconfig.exe", "/release");
-        var ren = _processRunner.Run("ipconfig.exe", "/renew");
         _processRunner.Run("net", "stop dhcp /y");
-        _processRunner.Run("net", "start dhcp");
-        return netOk || ren.ExitCode == 0;
+        var startRes = _processRunner.Run("net", "start dhcp");
+        return netOk || startRes.ExitCode == 0;
     }
 
     public bool ClearArpAndRouteCache()
@@ -66,18 +63,15 @@ public class ConnectivityService : IConnectivityService
     public bool ResetWinsock()
     {
         _logger?.LogInfo(nameof(ConnectivityService), "Resetting Winsock catalog...");
-        bool netOk = _network.ResetWinsock();
-        var res = _processRunner.Run("netsh.exe", "winsock reset catalog");
-        return netOk || res.ExitCode == 0;
+        return _network.ResetWinsock();
     }
 
     public bool ResetTcpIpStack()
     {
         _logger?.LogInfo(nameof(ConnectivityService), "Resetting TCP/IP stack...");
         bool netOk = _network.ResetTcpIp();
-        var ipRes = _processRunner.Run("netsh.exe", "int ip reset");
         var tcpRes = _processRunner.Run("netsh.exe", "int tcp reset");
-        return netOk || ipRes.ExitCode == 0;
+        return netOk || tcpRes.ExitCode == 0;
     }
 
     public bool ResetNla()
@@ -259,10 +253,12 @@ public class ConnectivityService : IConnectivityService
     public PrinterPortDiagnosticResult DiagnosePrinterPortConnectivity(string host)
     {
         _logger?.LogInfo(nameof(ConnectivityService), $"Diagnosing printer connectivity to '{host}' across ICMP, SMB (445), RPC (135), and RAW (9100)...");
-        bool ping = _network.PingHost(host);
-        bool smb = _network.TestPort(host, 445);
-        bool rpc = _network.TestPort(host, 135);
-        bool raw = _network.TestPort(host, 9100);
+        bool ping = false, smb = false, rpc = false, raw = false;
+        Parallel.Invoke(
+            () => ping = _network.PingHost(host),
+            () => smb = _network.TestPort(host, 445),
+            () => rpc = _network.TestPort(host, 135),
+            () => raw = _network.TestPort(host, 9100));
 
         string summary = $"Host '{host}': Ping={(ping ? "PASS" : "FAIL")}, SMB:445={(smb ? "OPEN" : "CLOSED")}, RPC:135={(rpc ? "OPEN" : "CLOSED")}, RAW:9100={(raw ? "OPEN" : "CLOSED")}";
         return new PrinterPortDiagnosticResult(host, ping, smb, rpc, raw, summary);

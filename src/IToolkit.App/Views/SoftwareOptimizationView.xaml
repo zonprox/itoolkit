@@ -9,149 +9,244 @@
              HorizontalContentAlignment="Stretch"
              VerticalContentAlignment="Stretch">
 
-    <Grid Margin="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-        <TabControl HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <!-- Tab 1: Enterprise App Catalog -->
+    <Grid Margin="12" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Compact Page Header -->
+        <DockPanel Grid.Row="0" Margin="2,0,2,10" LastChildFill="True">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                <StackPanel>
+                    <TextBlock Text="Apps &amp; Optimization" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="Deploy curated enterprise apps, configure default associations, and run verified Windows tuning suites."
+                               FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </DockPanel>
+
+        <TabControl Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <!-- Tab 1: App Catalog -->
             <TabItem Header="Enterprise App Catalog">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="0,8,0,12">
-                        <GroupBox Header="Enterprise Application Catalog">
+                    <StackPanel Margin="0,10,0,12">
+                        <!-- Search & Batch Controls Card -->
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Search App:" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <TextBox Grid.Column="1" Text="{Binding CatalogSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             VerticalContentAlignment="Center" Margin="0,0,6,0"
+                                    <TextBox Grid.Column="0" Text="{Binding CatalogSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Delay=120}"
+                                             VerticalContentAlignment="Center" Margin="0,0,8,0"
                                              ToolTip="Filter catalog applications by name or package ID" />
-                                    <Button Grid.Column="2" Content="Clear" Command="{Binding ClearCatalogSearchCommand}" />
+                                    <Button Grid.Column="1" Content="Clear Search" Command="{Binding ClearCatalogSearchCommand}" />
                                 </Grid>
 
-                                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
-                                    <Button Content="Select All" Command="{Binding SelectAllCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
-                                    <Button Content="Deselect All" Command="{Binding DeselectAllCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
-                                    <Button Content="Install Selected Apps" Command="{Binding BatchInstallCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,16,6" />
-                                    <CheckBox Content="Create Desktop Shortcuts"
+                                <DockPanel LastChildFill="True">
+                                    <CheckBox DockPanel.Dock="Right" Content="Create Desktop Shortcuts"
                                               IsChecked="{Binding CreateDesktopShortcutsOnInstall, Mode=TwoWay}"
-                                              VerticalAlignment="Center" Margin="0,0,0,6" />
-                                </WrapPanel>
-
-                                <ItemsControl ItemsSource="{Binding FilteredCatalogApps}" Margin="0,0,0,8">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <UniformGrid Columns="2" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
-                                                    BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,8,8">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                              VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Item.DisplayName}" FontWeight="SemiBold" />
-                                                        <TextBlock Text="{Binding Status}" FontSize="11" Opacity="0.75" />
-                                                    </StackPanel>
-                                                    <Button Grid.Column="2" Content="Install" Command="{Binding InstallCommand}"
-                                                            VerticalAlignment="Center" />
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <TextBlock Text="{Binding LastSoftwareStatus, StringFormat='Catalog Status: {0}'}" FontSize="11" Opacity="0.75" />
+                                              VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <Button Content="Install Selected" Command="{Binding BatchInstallCommand}"
+                                                IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,0" />
+                                        <Button Content="Select All" Command="{Binding SelectAllCommand}"
+                                                IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,0" />
+                                        <Button Content="Deselect All" Command="{Binding DeselectAllCommand}"
+                                                IsEnabled="{Binding IsNotBusy}" />
+                                    </WrapPanel>
+                                </DockPanel>
                             </StackPanel>
-                        </GroupBox>
+                        </Border>
+
+                        <!-- 2-Column Fluent App Cards -->
+                        <ItemsControl ItemsSource="{Binding FilteredCatalogApps}" Margin="0,0,0,4">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,8,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                      VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Item.DisplayName}" FontSize="12" FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Status}" FontSize="11"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Content="Install" Command="{Binding InstallCommand}"
+                                                    VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,6">
+                            <TextBlock Text="{Binding LastSoftwareStatus, StringFormat='Catalog Status: {0}'}"
+                                       FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- Tab 2: Default App Associations & Winget Subsystem -->
+            <!-- Tab 2: Defaults & Winget -->
             <TabItem Header="Default App Associations &amp; Winget Subsystem">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="0,8,0,12">
-                        <UniformGrid Columns="2">
-                            <GroupBox Header="Default App Associations &amp; Browser Policy" Margin="0,0,6,8">
+                    <UniformGrid Columns="2" Margin="0,10,0,12" VerticalAlignment="Top">
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,8,10">
+                            <StackPanel>
+                                <TextBlock Text="Default Apps &amp; Browser Policy" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                <TextBlock Text="Assign default handlers for web/PDF and deploy uBlock Origin Lite Chrome policy."
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <WrapPanel>
                                     <Button Content="Default Browser (Chrome)" Command="{Binding SetDefaultBrowserCommand}"
                                             IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
                                     <Button Content="Default PDF (Foxit)" Command="{Binding SetDefaultPdfViewerCommand}"
                                             IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
-                                    <Button Content="uBlock Policy" Command="{Binding ConfigureUblockPolicyCommand}"
-                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
+                                    <Button Content="uBlock Origin Policy" Command="{Binding ConfigureUblockPolicyCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,0,6" />
                                 </WrapPanel>
-                            </GroupBox>
+                            </StackPanel>
+                        </Border>
 
-                            <GroupBox Header="Windows Package Manager (Winget)" Margin="6,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding WingetVersionText, StringFormat='Status: {0}'}"
-                                               FontSize="11" Opacity="0.75" Margin="0,0,0,8" />
-                                    <WrapPanel>
-                                        <Button Content="Check Status" Command="{Binding CheckWingetStatusCommand}"
-                                                IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
-                                        <Button Content="Upgrade All" Command="{Binding UpgradeAllPackagesCommand}"
-                                                IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
-                                        <Button Content="Repair Sources" Command="{Binding RepairWingetCommand}"
-                                                IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </GroupBox>
-                        </UniformGrid>
-                    </StackPanel>
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Windows Package Manager (Winget)" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                <TextBlock Text="{Binding WingetVersionText, StringFormat='Engine: {0}'}"
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+                                <WrapPanel>
+                                    <Button Content="Check Status" Command="{Binding CheckWingetStatusCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
+                                    <Button Content="Upgrade All Apps" Command="{Binding UpgradeAllPackagesCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
+                                    <Button Content="Repair Sources" Command="{Binding RepairWingetCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" Margin="0,0,0,6" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- Tab 3: Verified Debloat & Tweaking Suites -->
+            <!-- Tab 3: Debloat & Tuning -->
             <TabItem Header="Verified Debloat &amp; Tweaking Suites">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="0,8,0,12">
-                        <GroupBox Header="Verified Community Debloat &amp; Tweaking Suites" Margin="0,0,0,8">
-                            <WrapPanel>
-                                <Button Content="Launch Win11Debloat" Command="{Binding LaunchWin11DebloatCommand}"
-                                        IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
-                                <Button Content="Launch BrowserDebloat" Command="{Binding LaunchBrowserDebloatCommand}"
-                                        IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
-                                <Button Content="Launch Chris Titus WinUtil" Command="{Binding LaunchChrisTitusWinUtilCommand}"
-                                        IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
-                                <Button Content="Launch Sophia Script" Command="{Binding LaunchSophiaScriptCommand}"
-                                        IsEnabled="{Binding IsNotBusy}" Margin="0,0,8,6" />
-                            </WrapPanel>
-                        </GroupBox>
+                    <StackPanel Margin="0,10,0,12">
+                        <TextBlock Text="Verified Community Suites" FontSize="13" FontWeight="SemiBold" Margin="2,0,0,8" />
+                        <UniformGrid Columns="2" Margin="0,0,0,6">
+                            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,8,8">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" Content="Launch" Command="{Binding LaunchWin11DebloatCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Win11Debloat" FontSize="12" FontWeight="SemiBold" />
+                                        <TextBlock Text="Remove preinstalled apps, telemetry, and UI clutter."
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
 
-                        <GroupBox Header="Custom HTTPS Debloat Script Runner">
+                            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,8">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" Content="Launch" Command="{Binding LaunchBrowserDebloatCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="BrowserDebloat" FontSize="12" FontWeight="SemiBold" />
+                                        <TextBlock Text="Harden browser privacy policies and disable bloat."
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,8,8">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" Content="Launch" Command="{Binding LaunchChrisTitusWinUtilCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Chris Titus WinUtil" FontSize="12" FontWeight="SemiBold" />
+                                        <TextBlock Text="Comprehensive Windows tweaks, services, and updates."
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,8">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" Content="Launch" Command="{Binding LaunchSophiaScriptCommand}"
+                                            IsEnabled="{Binding IsNotBusy}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Sophia Script" FontSize="12" FontWeight="SemiBold" />
+                                        <TextBlock Text="Fine-grained PowerShell module for Windows tuning."
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14,12">
                             <StackPanel>
-                                <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Custom HTTPS Script Runner" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                <TextBlock Text="Executes an allow-listed HTTPS PowerShell script in an isolated process."
+                                           FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" />
+                                <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" MinWidth="140" />
+                                        <ColumnDefinition Width="120" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Script HTTPS URL:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="0" Text="HTTPS URL" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                     <TextBox Grid.Column="1" Text="{Binding CustomDebloatScriptUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                                    <Button Grid.Column="2" Content="Execute Custom Script" Command="{Binding ExecuteCustomDebloatCommand}"
+                                    <Button Grid.Column="2" Content="Run Custom Script" Command="{Binding ExecuteCustomDebloatCommand}"
                                             IsEnabled="{Binding IsNotBusy}" />
                                 </Grid>
 
-                                <TextBlock Text="{Binding LastSoftwareStatus, StringFormat='Status: {0}'}" FontSize="11" Opacity="0.75" />
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,6">
+                                    <TextBlock Text="{Binding LastSoftwareStatus, StringFormat='Status: {0}'}"
+                                               FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Border>
                             </StackPanel>
-                        </GroupBox>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

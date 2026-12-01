@@ -14,16 +14,20 @@ public class WindowsWmiService : IWmiService
 
         try
         {
-            using var searcher = new ManagementObjectSearcher(wmiNamespace, wqlQuery);
+            var options = new EnumerationOptions { ReturnImmediately = true, Rewindable = false };
+            using var searcher = new ManagementObjectSearcher(new ManagementScope(wmiNamespace), new ObjectQuery(wqlQuery), options);
             using var collection = searcher.Get();
-            foreach (ManagementObject obj in collection)
+            foreach (ManagementBaseObject obj in collection)
             {
-                var dict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                foreach (var prop in obj.Properties)
+                using (obj)
                 {
-                    dict[prop.Name] = prop.Value;
+                    var dict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var prop in obj.Properties)
+                    {
+                        dict[prop.Name] = prop.Value;
+                    }
+                    results.Add(dict);
                 }
-                results.Add(dict);
             }
         }
         catch { }
@@ -33,7 +37,27 @@ public class WindowsWmiService : IWmiService
 
     public IDictionary<string, object?>? QueryFirst(string wqlQuery, string wmiNamespace = @"root\cimv2")
     {
-        return Query(wqlQuery, wmiNamespace).FirstOrDefault();
+        try
+        {
+            var options = new EnumerationOptions { ReturnImmediately = true, Rewindable = false };
+            using var searcher = new ManagementObjectSearcher(new ManagementScope(wmiNamespace), new ObjectQuery(wqlQuery), options);
+            using var collection = searcher.Get();
+            foreach (ManagementBaseObject obj in collection)
+            {
+                using (obj)
+                {
+                    var dict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var prop in obj.Properties)
+                    {
+                        dict[prop.Name] = prop.Value;
+                    }
+                    return dict;
+                }
+            }
+        }
+        catch { }
+
+        return null;
     }
 
     public int ExecuteMethod(string className, string methodName, IDictionary<string, object?>? inParams = null, string wmiNamespace = @"root\cimv2")

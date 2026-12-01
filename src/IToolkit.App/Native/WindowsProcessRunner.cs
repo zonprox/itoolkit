@@ -84,7 +84,74 @@ public class WindowsProcessRunner : IProcessRunner
 
     public async Task<ProcessExecutionResult> RunAsync(string fileName, string arguments, string? workingDirectory = null, int timeoutMs = 60000, CancellationToken cancellationToken = default)
     {
-        return await Task.Run(() => Run(fileName, arguments, workingDirectory, timeoutMs), cancellationToken);
+        var psi = new ProcessStartInfo
+        {
+            FileName = fileName,
+            Arguments = arguments,
+            WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        var syncLock = new object();
+        var stdout = new StringBuilder();
+        var stderr = new StringBuilder();
+
+        using var process = new Process { StartInfo = psi };
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data != null)
+            {
+                lock (syncLock) { stdout.AppendLine(e.Data); }
+            }
+        };
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data != null)
+            {
+                lock (syncLock) { stderr.AppendLine(e.Data); }
+            }
+        };
+
+        try
+        {
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
+        catch (Exception ex)
+        {
+            return new ProcessExecutionResult(-1, string.Empty, ex.Message, false);
+        }
+
+        using var timeoutCts = timeoutMs > 0 ? new CancellationTokenSource(timeoutMs) : new CancellationTokenSource();
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
+
+        try
+        {
+            await process.WaitForExitAsync(linkedCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            try { process.Kill(true); } catch { }
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(true); } catch { }
+            lock (syncLock)
+            {
+                return new ProcessExecutionResult(-1, stdout.ToString(), $"Process timed out after {timeoutMs}ms: {stderr}", true);
+            }
+        }
+
+        process.WaitForExit(); // Flush async stdout/stderr callbacks
+        lock (syncLock)
+        {
+            return new ProcessExecutionResult(process.ExitCode, stdout.ToString(), stderr.ToString(), false);
+        }
     }
 
     public IEnumerable<ProcessInfo> GetProcessesByName(string processName)
@@ -151,29 +218,42 @@ public class WindowsProcessRunner : IProcessRunner
         var processes = Process.GetProcessesByName(normalized);
         if (processes.Length == 0) return true;
 
-        foreach (var p in processes)
+        try
         {
-            using (p)
+            foreach (var p in processes)
             {
                 try { p.CloseMainWindow(); } catch { }
             }
-        }
 
-        var sw = Stopwatch.StartNew();
-        while (sw.Elapsed.TotalSeconds < timeoutSeconds)
-        {
-            if (!IsProcessRunning(normalized)) return true;
-            Thread.Sleep(200);
-        }
-
-        if (force)
-        {
-            foreach (var p in Process.GetProcessesByName(normalized))
+            var sw = Stopwatch.StartNew();
+            int timeoutMs = Math.Max(0, timeoutSeconds * 1000);
+            foreach (var p in processes)
             {
-                using (p)
+                int remaining = timeoutMs - (int)sw.ElapsedMilliseconds;
+                if (remaining <= 0) break;
+                try { p.WaitForExit(remaining); } catch { }
+            }
+
+            if (force)
+            {
+                foreach (var p in processes)
                 {
-                    try { p.Kill(true); } catch { }
+                    try
+                    {
+                        if (!p.HasExited)
+                        {
+                            p.Kill(true);
+                        }
+                    }
+                    catch { }
                 }
+            }
+        }
+        finally
+        {
+            foreach (var p in processes)
+            {
+                p.Dispose();
             }
         }
 

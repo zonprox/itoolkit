@@ -55,6 +55,26 @@ public class IdentityAndBackupServiceTests
     }
 
     [Fact]
+    public void GetLocalAccounts_FiltersHiddenBuiltInWindowsSystemAccounts()
+    {
+        _wmi.SetQueryResult("SELECT Name, SID, Disabled, Lockout FROM Win32_UserAccount WHERE LocalAccount = True", new[]
+        {
+            new Dictionary<string, object?> { { "Name", "Administrator" }, { "SID", "S-1-5-21-999-500" }, { "Disabled", false }, { "Lockout", false } },
+            new Dictionary<string, object?> { { "Name", "Guest" }, { "SID", "S-1-5-21-999-501" }, { "Disabled", true }, { "Lockout", false } },
+            new Dictionary<string, object?> { { "Name", "DefaultAccount" }, { "SID", "S-1-5-21-999-503" }, { "Disabled", true }, { "Lockout", false } },
+            new Dictionary<string, object?> { { "Name", "WDAGUtilityAccount" }, { "SID", "S-1-5-21-999-504" }, { "Disabled", true }, { "Lockout", false } },
+            new Dictionary<string, object?> { { "Name", "RealUser" }, { "SID", "S-1-5-21-999-1005" }, { "Disabled", false }, { "Lockout", false } }
+        });
+
+        var accounts = _identityService.GetLocalAccounts();
+
+        Assert.Equal(2, accounts.Count);
+        Assert.Contains(accounts, a => a.Username == "Administrator");
+        Assert.Contains(accounts, a => a.Username == "RealUser");
+        Assert.DoesNotContain(accounts, a => a.Username is "Guest" or "DefaultAccount" or "WDAGUtilityAccount");
+    }
+
+    [Fact]
     public void RemoveLocalAccount_Throws_WhenTargetIsBuiltInAdminOrActiveUser()
     {
         // Guardrail 1: Built-in Administrator protection

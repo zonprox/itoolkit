@@ -48,6 +48,8 @@ public class ViewModelLifecycleAndEventLoggingTests : IDisposable
         public Task RunFailureAsync(string operationName, Exception ex) => ExecuteAsync(operationName, () => Task.FromException(ex));
 
         public Task RunLongRunningAsync(string operationName, TaskCompletionSource<bool> tcs) => ExecuteAsync(operationName, async () => await tcs.Task);
+
+        public Task RunCustomAsync(string operationName, Func<Task> action) => ExecuteAsync(operationName, action);
     }
 
     private MainViewModel CreateMainViewModel()
@@ -373,5 +375,32 @@ public class ViewModelLifecycleAndEventLoggingTests : IDisposable
         Assert.False(vm.IsBusy);
         Assert.Equal(2, _logger.CapturedEntries.Count);
         Assert.Equal("Long Operation 1 completed successfully.", _logger.CapturedEntries[1].Message);
+    }
+
+    [Fact]
+    public async Task ViewModelBase_ExecuteAsync_OffloadsSynchronousBlockingWorkOffCallerThread()
+    {
+        var vm = new TestOperationViewModel(_logger);
+        using var gate = new System.Threading.ManualResetEventSlim(false);
+        int executionThreadId = -1;
+        int callerThreadId = Environment.CurrentManagedThreadId;
+
+        var opTask = vm.RunCustomAsync("Blocking Operation", () =>
+        {
+            executionThreadId = Environment.CurrentManagedThreadId;
+            gate.Wait(TimeSpan.FromSeconds(5));
+            return Task.CompletedTask;
+        });
+
+        // If ExecuteAsync ran synchronously on the caller thread, we would never reach this line until gate timed out.
+        Assert.False(opTask.IsCompleted);
+        Assert.True(vm.IsBusy);
+
+        gate.Set();
+        await opTask;
+
+        Assert.False(vm.IsBusy);
+        Assert.NotEqual(-1, executionThreadId);
+        Assert.NotEqual(callerThreadId, executionThreadId);
     }
 }

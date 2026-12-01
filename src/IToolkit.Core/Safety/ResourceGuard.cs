@@ -22,6 +22,7 @@ public record ManifestValidationResult(
 public class ResourceGuard
 {
     public const double DefaultHeadroomMultiplier = 1.2;
+    private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
 
     private readonly IFileSystemService _fileSystem;
     private readonly IActivityLogger? _logger;
@@ -156,25 +157,30 @@ public class ResourceGuard
         ArgumentNullException.ThrowIfNull(filePaths);
 
         string manifestId = $"MANIFEST_{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}";
-        var entries = new List<ManifestFileEntry>();
-        long totalSize = 0;
-
         string normalizedRoot = sourceRoot.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
 
-        foreach (var fullPath in filePaths)
-        {
-            if (!_fileSystem.FileExists(fullPath)) continue;
+        var existingFiles = filePaths.Where(_fileSystem.FileExists).ToList();
+        var results = new ManifestFileEntry[existingFiles.Count];
+        long totalSize = 0;
 
-            string normalizedFile = fullPath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-            string relativePath = Path.GetRelativePath(normalizedRoot, normalizedFile).Replace('\\', '/');
-            long size = _fileSystem.GetFileSize(fullPath);
-            string hash = ComputeSha256(fullPath);
-            DateTime lastModified = _fileSystem.GetLastWriteTimeUtc(fullPath);
+        Parallel.For(
+            0,
+            existingFiles.Count,
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) },
+            i =>
+            {
+                string fullPath = existingFiles[i];
+                string normalizedFile = fullPath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+                string relativePath = Path.GetRelativePath(normalizedRoot, normalizedFile).Replace('\\', '/');
+                long size = _fileSystem.GetFileSize(fullPath);
+                string hash = ComputeSha256(fullPath);
+                DateTime lastModified = _fileSystem.GetLastWriteTimeUtc(fullPath);
 
-            entries.Add(new ManifestFileEntry(relativePath, size, hash, lastModified));
-            totalSize += size;
-        }
+                results[i] = new ManifestFileEntry(relativePath, size, hash, lastModified);
+                Interlocked.Add(ref totalSize, size);
+            });
 
+        var entries = new List<ManifestFileEntry>(results);
         var manifest = new CleanupManifest(manifestId, DateTime.UtcNow, sourceRoot, totalSize, entries);
         _logger?.LogInfo(nameof(ResourceGuard), $"Generated manifest '{manifestId}' with {entries.Count} file(s), total size {totalSize:N0} bytes.");
         return manifest;
@@ -188,7 +194,7 @@ public class ResourceGuard
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
 
-        string json = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
+        string json = JsonSerializer.Serialize(manifest, IndentedJsonOptions);
         _fileSystem.WriteAllText(destinationPath, json);
         _logger?.LogInfo(nameof(ResourceGuard), $"Saved manifest '{manifest.ManifestId}' to: {destinationPath}");
     }
@@ -212,40 +218,45 @@ public class ResourceGuard
     {
         ArgumentNullException.ThrowIfNull(manifest);
 
-        var missing = new List<string>();
-        var mismatched = new List<string>();
+        var missing = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var mismatched = new System.Collections.Concurrent.ConcurrentBag<string>();
         int matched = 0;
 
-        foreach (var entry in manifest.Files)
-        {
-            string normalizedRelPath = entry.RelativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-            string fullPath = Path.Combine(manifest.SourceRoot, normalizedRelPath);
-
-            if (!_fileSystem.FileExists(fullPath))
+        Parallel.ForEach(
+            manifest.Files,
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) },
+            entry =>
             {
-                missing.Add(entry.RelativePath);
-                continue;
-            }
+                string normalizedRelPath = entry.RelativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+                string fullPath = Path.Combine(manifest.SourceRoot, normalizedRelPath);
 
-            long currentSize = _fileSystem.GetFileSize(fullPath);
-            if (currentSize != entry.SizeBytes)
-            {
-                mismatched.Add(entry.RelativePath);
-                continue;
-            }
+                if (!_fileSystem.FileExists(fullPath))
+                {
+                    missing.Add(entry.RelativePath);
+                    return;
+                }
 
-            string currentHash = ComputeSha256(fullPath);
-            if (!string.Equals(currentHash, entry.Sha256Hash, StringComparison.OrdinalIgnoreCase))
-            {
-                mismatched.Add(entry.RelativePath);
-                continue;
-            }
+                long currentSize = _fileSystem.GetFileSize(fullPath);
+                if (currentSize != entry.SizeBytes)
+                {
+                    mismatched.Add(entry.RelativePath);
+                    return;
+                }
 
-            matched++;
-        }
+                string currentHash = ComputeSha256(fullPath);
+                if (!string.Equals(currentHash, entry.Sha256Hash, StringComparison.OrdinalIgnoreCase))
+                {
+                    mismatched.Add(entry.RelativePath);
+                    return;
+                }
 
-        bool isValid = missing.Count == 0 && mismatched.Count == 0;
-        var result = new ManifestValidationResult(isValid, manifest.Files.Count, matched, missing, mismatched);
+                Interlocked.Increment(ref matched);
+            });
+
+        var missingList = missing.ToList();
+        var mismatchedList = mismatched.ToList();
+        bool isValid = missingList.Count == 0 && mismatchedList.Count == 0;
+        var result = new ManifestValidationResult(isValid, manifest.Files.Count, matched, missingList, mismatchedList);
 
         if (isValid)
         {

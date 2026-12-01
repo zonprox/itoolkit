@@ -22,6 +22,7 @@ public class MockProcessRunner : IProcessRunner
         }
     }
 
+    private readonly object _syncLock = new();
     private readonly List<SimulatedProcess> _processes = new();
     private readonly Dictionary<string, ProcessExecutionResult> _commandResults = new(StringComparer.OrdinalIgnoreCase);
 
@@ -31,29 +32,38 @@ public class MockProcessRunner : IProcessRunner
 
     public void AddProcess(int id, string name, string? title = null, bool exitsOnClose = true)
     {
-        _processes.Add(new SimulatedProcess(id, name, title, exitsOnClose));
+        lock (_syncLock)
+        {
+            _processes.Add(new SimulatedProcess(id, name, title, exitsOnClose));
+        }
     }
 
     public void SetCommandResult(string commandLine, ProcessExecutionResult result)
     {
-        _commandResults[commandLine] = result;
+        lock (_syncLock)
+        {
+            _commandResults[commandLine] = result;
+        }
     }
 
     public ProcessExecutionResult Run(string fileName, string arguments, string? workingDirectory = null, int timeoutMs = 60000)
     {
         string cmd = $"{fileName} {arguments}".Trim();
-        ExecutedCommands.Add(cmd);
-
-        if (_commandResults.TryGetValue(cmd, out var result))
+        lock (_syncLock)
         {
-            return result;
-        }
+            ExecutedCommands.Add(cmd);
 
-        foreach (var kvp in _commandResults)
-        {
-            if (cmd.StartsWith(kvp.Key, StringComparison.OrdinalIgnoreCase))
+            if (_commandResults.TryGetValue(cmd, out var result))
             {
-                return kvp.Value;
+                return result;
+            }
+
+            foreach (var kvp in _commandResults)
+            {
+                if (cmd.StartsWith(kvp.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    return kvp.Value;
+                }
             }
         }
 

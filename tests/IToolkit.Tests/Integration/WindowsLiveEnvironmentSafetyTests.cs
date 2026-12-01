@@ -74,20 +74,22 @@ public class WindowsLiveEnvironmentSafetyTests : IDisposable
             // Best-effort cleanup of temporary HKCU sandbox key
         }
 
-        try
+        for (int attempt = 0; attempt < 3; attempt++)
         {
-            if (Directory.Exists(_sandboxDir))
+            try
             {
+                if (!Directory.Exists(_sandboxDir)) break;
                 foreach (var file in _realFileSystem.EnumerateFiles(_sandboxDir, "*", SearchOption.AllDirectories))
                 {
                     try { File.SetAttributes(file, FileAttributes.Normal); } catch { }
                 }
                 Directory.Delete(_sandboxDir, recursive: true);
+                break;
             }
-        }
-        catch
-        {
-            // Best-effort cleanup of temporary directory
+            catch
+            {
+                Thread.Sleep(150);
+            }
         }
     }
 

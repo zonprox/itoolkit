@@ -124,3 +124,15 @@ Never simplify away or cut corners on:
 - **Strict Prohibition Against Downgrading**: **NEVER downgrade** any project, target framework (`<TargetFramework>`), runtime identifier, or Microsoft.Extensions / System.* package back to `.NET 8` (`net8.0` / `net8.0-windows`) or earlier versions under any circumstances.
 - **Modern Clean Code**: Leverage modern .NET 10 / C# idioms (collection expressions, primary constructors where appropriate, `Lock` / `TimeProvider` / modern BCL APIs, and clean zero-warning code) rather than legacy workarounds.
 
+---
+
+## 9. Pre-Commit & Pre-Push Project Hygiene (Mandatory Cleanup)
+
+Before every `git commit` or `git push`, ALWAYS perform a full workspace and host cleanup:
+
+- **Zero Temporary or Scratch Files**: Remove all untracked scratch scripts, temporary logs, `.tmp`/`.bak`/`.reg` dumps, `TestResults/`, `Logs/`, zip archives, and throwaway test files from the repository.
+- **Zero Orphaned Test Residue**: Ensure live/integration tests leave zero leftover files in `%TEMP%` (e.g., `iToolKit_LiveWinSandbox_*`, `itoolkit_perf_log_*`) and zero orphaned Registry keys (especially under `HKCU\Software\Microsoft\Office\16.0\Outlook\Profiles`).
+- **Clean Build & Repository State**: Verify `git status` contains only intentional, scoped source/test/doc changes with no untracked junk, binary artifacts, or accidental edits.
+- **Green Verification Gate**: Confirm `dotnet build` (0 warnings, 0 errors) and `dotnet test` pass cleanly before committing or pushing.
+
+

@@ -8,8 +8,8 @@
         mc:Ignorable="d"
         Title="iToolKit"
         Icon="pack://application:,,,/iToolKit;component/Assets/iToolKit.ico"
-        Height="560" Width="900"
-        MinHeight="480" MinWidth="780"
+        Height="600" Width="960"
+        MinHeight="500" MinWidth="800"
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
@@ -109,7 +109,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="Apps &amp; Optimization" VerticalAlignment="Center" />
+                            <TextBlock Text="Apps &amp; Tuning" VerticalAlignment="Center" />
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>

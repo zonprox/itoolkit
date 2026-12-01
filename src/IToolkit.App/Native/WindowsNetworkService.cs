@@ -14,7 +14,14 @@ using IToolkit.Core.Models;
 
 public class WindowsNetworkService : INetworkService
 {
-    private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(60) };
+    private static readonly HttpClient HttpClient = new(new SocketsHttpHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(60)
+    };
     private readonly IProcessRunner _processRunner;
 
     public WindowsNetworkService(IProcessRunner processRunner)
@@ -45,24 +52,94 @@ public class WindowsNetworkService : INetworkService
         catch { return false; }
     }
 
+    internal static bool IsHiddenSystemAdapter(NetworkInterfaceType interfaceType, string? name, string? description)
+    {
+        if (interfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+        {
+            return true;
+        }
+
+        string safeName = name ?? string.Empty;
+        if (safeName.StartsWith("Local Area Connection*", StringComparison.OrdinalIgnoreCase) ||
+            safeName.Contains("Loopback", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string safeDesc = description ?? string.Empty;
+        return safeDesc.Contains("Wi-Fi Direct Virtual", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("Hosted Network Virtual", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("Software Loopback", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("Kernel Debug", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("WAN Miniport", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("Teredo", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("ISATAP", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("6to4", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("Npcap Loopback", StringComparison.OrdinalIgnoreCase);
+    }
+
     public IEnumerable<NetworkAdapterInfo> GetAdapters()
     {
         return NetworkInterface.GetAllNetworkInterfaces()
+            .Where(nic => !IsHiddenSystemAdapter(nic.NetworkInterfaceType, nic.Name, nic.Description))
+            .OrderByDescending(nic => nic.OperationalStatus == OperationalStatus.Up)
+            .ThenBy(nic => nic.Name, StringComparer.OrdinalIgnoreCase)
             .Select(nic =>
             {
                 var ipProps = nic.GetIPProperties();
+                var ipv4Unicast = ipProps.UnicastAddresses
+                    .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+
                 var ips = ipProps.UnicastAddresses
                     .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork || a.Address.AddressFamily == AddressFamily.InterNetworkV6)
+                    .OrderBy(a => a.Address.AddressFamily != AddressFamily.InterNetwork)
                     .Select(a => a.Address.ToString())
                     .ToList();
+
+                string? subnetMask = ipv4Unicast?.IPv4Mask?.ToString();
+                string? gateway = ipProps.GatewayAddresses
+                    .Select(g => g.Address)
+                    .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(System.Net.IPAddress.Any))
+                    ?.ToString();
+                var dnsServers = ipProps.DnsAddresses
+                    .Where(d => d.AddressFamily == AddressFamily.InterNetwork)
+                    .Select(d => d.ToString())
+                    .ToList();
+
+                bool dhcpEnabled = true;
+                int? mtu = null;
+                try
+                {
+                    var v4Props = ipProps.GetIPv4Properties();
+                    if (v4Props != null)
+                    {
+                        dhcpEnabled = v4Props.IsDhcpEnabled;
+                        mtu = v4Props.Mtu;
+                    }
+                }
+                catch
+                {
+                    // Non-IPv4 or disconnected adapter
+                }
+
+                byte[] macBytes = nic.GetPhysicalAddress().GetAddressBytes();
+                string mac = macBytes.Length > 0
+                    ? string.Join(":", macBytes.Select(b => b.ToString("X2")))
+                    : string.Empty;
 
                 return new NetworkAdapterInfo(
                     nic.Id,
                     nic.Name,
                     nic.Description,
-                    nic.GetPhysicalAddress().ToString(),
+                    mac,
                     nic.OperationalStatus.ToString(),
-                    ips);
+                    ips,
+                    DhcpEnabled: dhcpEnabled,
+                    SubnetMask: subnetMask,
+                    DefaultGateway: gateway,
+                    DnsServers: dnsServers,
+                    Mtu: mtu,
+                    SpeedBitsPerSecond: nic.Speed > 0 ? nic.Speed : 0);
             })
             .ToList();
     }
@@ -106,8 +183,8 @@ public class WindowsNetworkService : INetworkService
             if (!response.IsSuccessStatusCode) return false;
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await using var fileStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
-            await stream.CopyToAsync(fileStream, cancellationToken).ConfigureAwait(false);
+            await using var fileStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await stream.CopyToAsync(fileStream, 81920, cancellationToken).ConfigureAwait(false);
             return true;
         }
         catch { return false; }

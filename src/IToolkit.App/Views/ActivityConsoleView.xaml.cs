@@ -5,6 +5,8 @@ using IToolkit.App.ViewModels;
 
 public partial class ActivityConsoleView : UserControl
 {
+    private bool _scrollPending;
+
     public ActivityConsoleView()
     {
         InitializeComponent();
@@ -26,16 +28,26 @@ public partial class ActivityConsoleView : UserControl
 
     private void OnLogEntryAppended()
     {
-        if (DataContext is ActivityConsoleViewModel vm && vm.AutoScroll && LogListBox.Items.Count > 0)
+        if (_scrollPending || DataContext is not ActivityConsoleViewModel vm || !vm.AutoScroll || LogListBox.Items.Count == 0)
         {
-            try
-            {
-                LogListBox.ScrollIntoView(LogListBox.Items[^1]);
-            }
-            catch
-            {
-                // Ignore transient layout or glyph errors during auto-scroll
-            }
+            return;
         }
+
+        _scrollPending = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+        {
+            _scrollPending = false;
+            if (DataContext is ActivityConsoleViewModel activeVm && activeVm.AutoScroll && LogListBox.Items.Count > 0)
+            {
+                try
+                {
+                    LogListBox.ScrollIntoView(LogListBox.Items[^1]);
+                }
+                catch
+                {
+                    // Ignore transient layout or glyph errors during auto-scroll
+                }
+            }
+        });
     }
 }
