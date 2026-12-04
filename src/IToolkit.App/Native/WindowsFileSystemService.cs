@@ -92,6 +92,27 @@ public class WindowsFileSystemService : IFileSystemService
         }
     }
 
+    public bool CreateShortcut(string shortcutPath, string targetPath, string? arguments = null)
+    {
+        try
+        {
+            Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) return false;
+
+            dynamic shell = Activator.CreateInstance(shellType)!;
+            dynamic link = shell.CreateShortcut(shortcutPath);
+            link.TargetPath = targetPath;
+            link.Arguments = arguments ?? string.Empty;
+            link.WorkingDirectory = Path.GetDirectoryName(targetPath) ?? string.Empty;
+            link.Save();
+            return File.Exists(shortcutPath);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public string ReadAllText(string path, Encoding? encoding = null) =>
         encoding != null ? File.ReadAllText(path, encoding) : File.ReadAllText(path);
 

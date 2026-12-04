@@ -136,3 +136,12 @@ Before every `git commit` or `git push`, ALWAYS perform a full workspace and hos
 - **Green Verification Gate**: Confirm `dotnet build` (0 warnings, 0 errors) and `dotnet test` pass cleanly before committing or pushing.
 
 
+
+---
+
+## 10. Finish-of-Task Rebuild & Report (Mandatory)
+
+Before ending any task or handing control back to the user, ALWAYS:
+
+- **Rebuild the App**: Run `dotnet build` on `src/IToolkit.App/IToolkit.App.csproj` (and publish when a runnable artifact is relevant) so the latest code is compiled, with 0 warnings and 0 errors.
+- **Report the Work Done**: Finish with a concise report covering what was changed, what was verified (build and test results), and any known limitations, skipped checks, or failures. Never claim success for a step that was not actually run.

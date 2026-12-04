@@ -137,6 +137,13 @@ public class ActivityConsoleViewModel : ViewModelBase, IDisposable
     public double ConsoleHeight { get => _consoleHeight; set => SetProperty(ref _consoleHeight, value); }
     public bool IsOpen { get => _isOpen; set => SetProperty(ref _isOpen, value); }
 
+    private string _latestMessage = string.Empty;
+    public string LatestMessage { get => _latestMessage; private set => SetProperty(ref _latestMessage, value); }
+    private bool _isOperationRunning;
+    private string _currentOperationName = string.Empty;
+    public bool IsOperationRunning { get => _isOperationRunning; private set => SetProperty(ref _isOperationRunning, value); }
+    public string CurrentOperationName { get => _currentOperationName; private set => SetProperty(ref _currentOperationName, value); }
+
     public int TotalCount { get => _totalCount; private set => SetProperty(ref _totalCount, value); }
     public int ErrorCount { get => _errorCount; private set => SetProperty(ref _errorCount, value); }
     public int WarningCount { get => _warningCount; private set => SetProperty(ref _warningCount, value); }
@@ -198,6 +205,7 @@ public class ActivityConsoleViewModel : ViewModelBase, IDisposable
                 ExecutionStatusBrush = "#38BDF8";
             }
 
+            LatestMessage = $"[{entry.Component}] {entry.Message}";
             LogEntryAppended?.Invoke();
         }
 
@@ -216,6 +224,8 @@ public class ActivityConsoleViewModel : ViewModelBase, IDisposable
     /// </summary>
     public void NotifyOperationFinished(string operationName, bool success, int exitCode = 0)
     {
+        IsOperationRunning = false;
+        CurrentOperationName = operationName;
         ShowCompletionBanner = true;
         if (success)
         {
@@ -265,8 +275,8 @@ public class ActivityConsoleViewModel : ViewModelBase, IDisposable
         ExecutionStatus = "Executing...";
         ExecutionStatusBrush = "#38BDF8";
         ShowCompletionBanner = false;
-        IsOpen = true;
-        RequestOpen?.Invoke();
+        CurrentOperationName = opName;
+        IsOperationRunning = true;
     }
 
     private void OnOperationFinished(string operationName, bool success, int exitCode)

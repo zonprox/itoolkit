@@ -22,6 +22,14 @@ public class OptimizationService : IOptimizationService
         "github.com"
     };
 
+    /// <summary>Exact GitHub repository path prefixes whose scripts may run elevated.</summary>
+    public static readonly string[] AllowedGitHubScriptPrefixes =
+    {
+        "/ChrisTitusTech/winutil/",
+        "/farag2/Sophia-Script-for-Windows/",
+        "/Raphire/Win11Debloat/"
+    };
+
     public const string DefaultWin11DebloatUrl = "https://debloat.raphi.re/";
     public const string DefaultBrowserDebloatUrl = "https://debloat.yashg.dev/install.ps1";
 
@@ -107,6 +115,15 @@ public class OptimizationService : IOptimizationService
         }
 
         bool domainAllowed = AllowedDebloatDomains.Any(d => uri.Host.Equals(d, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + d, StringComparison.OrdinalIgnoreCase));
+        bool isGitHubHost = uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
+                            uri.Host.Equals("raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase);
+        if (domainAllowed && isGitHubHost &&
+            !AllowedGitHubScriptPrefixes.Any(prefix => uri.AbsolutePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            string err = $"Security Violation: GitHub script path '{uri.AbsolutePath}' is not an approved repository.";
+            _logger?.LogError(nameof(OptimizationService), err);
+            throw new SecurityException(err);
+        }
         if (!domainAllowed)
         {
             string err = $"Security Violation: Debloat domain '{uri.Host}' is not in the approved whitelist.";

@@ -211,6 +211,12 @@ public class AppInstallerService : IAppInstallerService
 
     private string GetDesktopDirectory()
     {
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (!string.IsNullOrWhiteSpace(desktop))
+        {
+            return desktop;
+        }
+
         string? userProfile = Environment.GetEnvironmentVariable("USERPROFILE");
         return !string.IsNullOrEmpty(userProfile) ? Path.Combine(userProfile, "Desktop") : @"C:\Users\Default\Desktop";
     }
@@ -394,8 +400,14 @@ public class AppInstallerService : IAppInstallerService
         string desktop = GetDesktopDirectory();
         _fileSystem.CreateDirectory(desktop);
 
-        string shortcutFile = Path.Combine(desktop, shortcutName);
-        _fileSystem.WriteAllText(shortcutFile, $"[Shortcut: Target={targetPath}; Args={arguments ?? ""}]");
+        string fileName = shortcutName.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? shortcutName : shortcutName + ".lnk";
+        string shortcutFile = Path.Combine(desktop, fileName);
+        if (!_fileSystem.CreateShortcut(shortcutFile, targetPath, arguments))
+        {
+            _logger?.LogError(nameof(AppInstallerService), $"Failed to create shortcut '{shortcutFile}'.");
+            return false;
+        }
+
         return true;
     }
 
@@ -405,12 +417,25 @@ public class AppInstallerService : IAppInstallerService
         _processLockGuard.EnsureProcessesClosed(new[] { "chrome" }, TimeSpan.FromSeconds(3));
         try
         {
-            return SetDefaultBrowserCore(browserExecutable);
+            bool ok = SetDefaultBrowserCore(browserExecutable);
+            RequestDefaultAppsConfirmation("web browser");
+            return ok;
         }
         finally
         {
             _processLockGuard.RestartClosedProcesses(new[] { "chrome" });
         }
+    }
+
+    /// <summary>
+    /// Windows 10/11 protects default app choices (UserChoice), so registry hints alone cannot change them.
+    /// Open the Default Apps settings page and tell the user explicitly that confirmation is required.
+    /// </summary>
+    private void RequestDefaultAppsConfirmation(string appKind)
+    {
+        _logger?.LogWarning(nameof(AppInstallerService),
+            $"Windows protects default {appKind} selection; confirm the choice in Settings > Default apps (opening it now).");
+        _processRunner.Run("explorer.exe", "ms-settings:defaultapps");
     }
 
     private bool SetDefaultBrowserCore(string browserExecutable = "chrome.exe")
@@ -431,7 +456,9 @@ public class AppInstallerService : IAppInstallerService
         _processLockGuard.EnsureProcessesClosed(new[] { "FoxitPDFReader", "FoxitReader" }, TimeSpan.FromSeconds(3));
         try
         {
-            return SetDefaultPdfViewerCore(pdfExecutable);
+            bool ok = SetDefaultPdfViewerCore(pdfExecutable);
+            RequestDefaultAppsConfirmation("PDF viewer");
+            return ok;
         }
         finally
         {

@@ -725,7 +725,7 @@ public class OfficeOutlookViewModel : ViewModelBase
                 }
             }
             LastOutlookSummary = res.Success
-                ? $"New Default PST pipeline finished: Cloned {res.FoldersClonedCount} folders, migrated {res.RulesMigratedCount} rules."
+                ? $"New Default PST pipeline finished: Cloned {res.FoldersClonedCount} folders, migrated {res.RulesMigratedCount} rules." + (res.IsDefaultSet ? "" : " Not set as Outlook default; set it manually in Account Settings > Data Files.")
                 : $"PST Pipeline failed: {res.Message}";
             return Task.CompletedTask;
         });

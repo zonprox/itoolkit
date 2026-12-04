@@ -132,6 +132,7 @@ public class SystemHealthService : ISystemHealthService
         var stopped = new List<string>();
         var renamed = new List<string>();
         var restarted = new List<string>();
+        var failedRestarts = new List<string>();
 
         // 1. Stop 4 services
         foreach (var svc in WindowsUpdateServices)
@@ -201,12 +202,26 @@ public class SystemHealthService : ISystemHealthService
         {
             string startType = svc.Equals("msiserver", StringComparison.OrdinalIgnoreCase) ? "demand" : "auto";
             _processRunner.Run("sc.exe", $"config {svc} start= {startType}");
-            _processRunner.Run("net", $"start {svc}");
-            restarted.Add(svc);
+            var startRes = _processRunner.Run("net", $"start {svc}");
+            if (startRes.ExitCode == 0 || startRes.ExitCode == 2)
+            {
+                restarted.Add(svc);
+            }
+            else
+            {
+                failedRestarts.Add(svc);
+            }
         }
 
         _logger?.LogSuccess(nameof(SystemHealthService), $"Windows Update reset completed: {stopped.Count} stopped, {renamed.Count} renamed/purged, {reRegistered}/{WindowsUpdateDlls.Length} DLLs registered, {restarted.Count} restarted.");
-        return new WindowsUpdateResetResult(true, stopped, renamed, reRegistered, restarted, "Windows Update components successfully reset.");
+        bool resetOk = failedRestarts.Count == 0;
+        if (!resetOk)
+        {
+            _logger?.LogError(nameof(SystemHealthService), $"Windows Update reset: failed to restart services: {string.Join(", ", failedRestarts)}.");
+        }
+
+        return new WindowsUpdateResetResult(resetOk, stopped, renamed, reRegistered, restarted,
+            resetOk ? "Windows Update components successfully reset." : $"Reset finished but services failed to restart: {string.Join(", ", failedRestarts)}.");
     }
 
     public WindowsUpdateBlockResult BlockWindowsUpdates()
@@ -251,7 +266,7 @@ public class SystemHealthService : ISystemHealthService
         _logger?.LogSuccess(nameof(SystemHealthService), "Windows Updates blocked for Windows 10/11.");
         return new WindowsUpdateBlockResult(
             policyApplied,
-            IsBlocked: true,
+            IsBlocked: policyApplied,
             configuredServices,
             policyApplied,
             policyApplied

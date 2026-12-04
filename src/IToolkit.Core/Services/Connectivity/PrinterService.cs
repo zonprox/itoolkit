@@ -15,6 +15,7 @@ public class PrinterService : IPrinterService
     private readonly IProcessRunner _processRunner;
     private readonly IFileSystemService _fileSystem;
     private readonly IRegistryService _registry;
+    private readonly FailureTrackingRegistry _registryTracker;
     private readonly AtomicRegistryService _atomicRegistry;
     private readonly ProcessLockGuard _processLockGuard;
     private readonly IWmiService? _wmi;
@@ -55,7 +56,8 @@ public class PrinterService : IPrinterService
     {
         _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
-        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _registryTracker = new FailureTrackingRegistry(registry ?? throw new ArgumentNullException(nameof(registry)));
+        _registry = _registryTracker;
         _atomicRegistry = atomicRegistry ?? throw new ArgumentNullException(nameof(atomicRegistry));
         _processLockGuard = processLockGuard ?? throw new ArgumentNullException(nameof(processLockGuard));
         _wmi = wmi;
@@ -355,6 +357,23 @@ public class PrinterService : IPrinterService
     }
 
     private PrinterRemediationResult ExecuteGranularAction(
+        string actionName,
+        ISet<string> backedUpKeys,
+        List<string> backupPaths,
+        bool isBatch)
+    {
+        int failuresBefore = _registryTracker.Failures;
+        var result = ExecuteGranularActionCore(actionName, backedUpKeys, backupPaths, isBatch);
+        if (result.Success && _registryTracker.Failures > failuresBefore)
+        {
+            _logger?.LogError(nameof(PrinterService), $"Remediation '{actionName}' reported registry write failures.");
+            return result with { Success = false, PolicyApplied = false, Message = $"{result.Message} (registry write failed - run as Administrator)" };
+        }
+
+        return result;
+    }
+
+    private PrinterRemediationResult ExecuteGranularActionCore(
         string actionName,
         ISet<string> backedUpKeys,
         List<string> backupPaths,
@@ -1367,4 +1386,29 @@ public class PrinterService : IPrinterService
 
         return result.ExitCode == 0;
     }
+}
+
+/// <summary>Registry decorator that counts failed writes so remediation results never claim false success.</summary>
+internal sealed class FailureTrackingRegistry(IRegistryService inner) : IRegistryService
+{
+    private int _failures;
+    public int Failures => Volatile.Read(ref _failures);
+
+    private bool Track(bool ok)
+    {
+        if (!ok) Interlocked.Increment(ref _failures);
+        return ok;
+    }
+
+    public bool KeyExists(string keyPath) => inner.KeyExists(keyPath);
+    public bool ValueExists(string keyPath, string valueName) => inner.ValueExists(keyPath, valueName);
+    public object? GetValue(string keyPath, string valueName) => inner.GetValue(keyPath, valueName);
+    public T? GetValue<T>(string keyPath, string valueName) => inner.GetValue<T>(keyPath, valueName);
+    public RegistryValueKind GetValueKind(string keyPath, string valueName) => inner.GetValueKind(keyPath, valueName);
+    public bool SetValue(string keyPath, string valueName, object value, RegistryValueKind kind) => Track(inner.SetValue(keyPath, valueName, value, kind));
+    public bool DeleteValue(string keyPath, string valueName) => inner.DeleteValue(keyPath, valueName);
+    public bool CreateKey(string keyPath) => Track(inner.CreateKey(keyPath));
+    public bool DeleteKey(string keyPath, bool recursive = true) => inner.DeleteKey(keyPath, recursive);
+    public IEnumerable<string> GetSubKeyNames(string keyPath) => inner.GetSubKeyNames(keyPath);
+    public IEnumerable<string> GetValueNames(string keyPath) => inner.GetValueNames(keyPath);
 }

@@ -131,7 +131,7 @@ public class PillarIntegrationTests
         var registry = new MockRegistryService();
         var fileSystem = new MockFileSystemService();
         var processRunner = new MockProcessRunner();
-        var outlookCom = new MockOutlookComService();
+        var outlookCom = new MockOutlookComService { FileSystem = fileSystem };
         var atomicRegistry = new AtomicRegistryService(registry, fileSystem);
         var lockGuard = new ProcessLockGuard(processRunner, fileSystem);
         var resourceGuard = new ResourceGuard(fileSystem);

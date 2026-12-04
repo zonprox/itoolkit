@@ -39,7 +39,7 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <!-- Column 0: Left Category Navigation Sidebar -->
-            <ColumnDefinition Width="185" />
+            <ColumnDefinition x:Name="NavColumn" Width="185" />
             <!-- Column 1: Right Main Content Workspace -->
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
@@ -50,11 +50,12 @@
                 BorderThickness="0,0,1,0"
                 Padding="8">
             <DockPanel LastChildFill="True">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,4,8,12" VerticalAlignment="Center">
-                    <TextBlock Text="&#xE90F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                               VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <TextBlock Text="iToolKit" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,12" VerticalAlignment="Center">
+                    <Button Command="{Binding ToggleNavRailCommand}" ToolTip="Toggle navigation (collapse / expand)"
+                            Padding="10,6" Margin="0,0,6,0" VerticalAlignment="Center" BorderThickness="0" Background="Transparent">
+                        <TextBlock Text="&#xE700;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" />
+                    </Button>
+                    <TextBlock Text="iToolKit" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Visibility="{Binding IsNavRailExpanded, Converter={StaticResource BoolToVisConverter}}" />
                 </StackPanel>
 
                 <ListBox x:Name="NavigationListBox"
@@ -63,53 +64,53 @@
                          BorderThickness="0"
                          Background="Transparent"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBoxItem Tag="Dashboard">
+                    <ListBoxItem Tag="Dashboard" ToolTip="Dashboard">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE80F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="Dashboard" VerticalAlignment="Center" />
+                            <TextBlock Text="Dashboard" VerticalAlignment="Center" Visibility="{Binding IsNavRailExpanded, Converter={StaticResource BoolToVisConverter}}" />
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem Tag="SystemHealth">
+                    <ListBoxItem Tag="SystemHealth" ToolTip="System Health">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xEA18;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="System Health" VerticalAlignment="Center" />
+                            <TextBlock Text="System Health" VerticalAlignment="Center" Visibility="{Binding IsNavRailExpanded, Converter={StaticResource BoolToVisConverter}}" />
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem Tag="OfficeOutlook">
+                    <ListBoxItem Tag="OfficeOutlook" ToolTip="Office &amp; Outlook">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE715;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="Office &amp; Outlook" VerticalAlignment="Center" />
+                            <TextBlock Text="Office &amp; Outlook" VerticalAlignment="Center" Visibility="{Binding IsNavRailExpanded, Converter={StaticResource BoolToVisConverter}}" />
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem Tag="Connectivity">
+                    <ListBoxItem Tag="Connectivity" ToolTip="Network &amp; Printers">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE968;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="Network &amp; Printers" VerticalAlignment="Center" />
+                            <TextBlock Text="Network &amp; Printers" VerticalAlignment="Center" Visibility="{Binding IsNavRailExpanded, Converter={StaticResource BoolToVisConverter}}" />
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem Tag="IdentityBackup">
+                    <ListBoxItem Tag="IdentityBackup" ToolTip="Identity &amp; Backup">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="Identity &amp; Backup" VerticalAlignment="Center" />
+                            <TextBlock Text="Identity &amp; Backup" VerticalAlignment="Center" Visibility="{Binding IsNavRailExpanded, Converter={StaticResource BoolToVisConverter}}" />
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem Tag="AppManagement">
+                    <ListBoxItem Tag="AppManagement" ToolTip="App Management">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE71D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="App Management" VerticalAlignment="Center" />
+                            <TextBlock Text="App Management" VerticalAlignment="Center" Visibility="{Binding IsNavRailExpanded, Converter={StaticResource BoolToVisConverter}}" />
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem Tag="SoftwareOptimization">
+                    <ListBoxItem Tag="SoftwareOptimization" ToolTip="Apps &amp; Tuning">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="Apps &amp; Tuning" VerticalAlignment="Center" />
+                            <TextBlock Text="Apps &amp; Tuning" VerticalAlignment="Center" Visibility="{Binding IsNavRailExpanded, Converter={StaticResource BoolToVisConverter}}" />
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>
@@ -142,9 +143,46 @@
                 </Grid>
             </Border>
 
+            <!-- Global Operation Status Bar (replaces auto-opening log popup) -->
+            <Border DockPanel.Dock="Bottom"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="0,1,0,0" Padding="12,6">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="Open Log" Command="{Binding ActivityConsole.OpenCommand}"
+                            Margin="10,0,0,0" VerticalAlignment="Center" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <TextBlock Text="{Binding ActivityConsole.ErrorCount, StringFormat='Errors: {0}'}" FontSize="11" Margin="0,0,10,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding ActivityConsole.WarningCount, StringFormat='Warnings: {0}'}" FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="110" Margin="0,0,10,0" VerticalAlignment="Center"
+                                 Visibility="{Binding ActivityConsole.IsOperationRunning, Converter={StaticResource BoolToVisConverter}}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ActivityConsole.ExecutionStatus}" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ActivityConsole.CurrentOperationName}" FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding ActivityConsole.LatestMessage}" FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Persistent Result Banner (success/failure, manual dismiss) -->
+            <Border DockPanel.Dock="Bottom" Background="{Binding ActivityConsole.CompletionBannerBrush}" Padding="12,5"
+                    Visibility="{Binding ActivityConsole.ShowCompletionBanner, Converter={StaticResource BoolToVisConverter}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Dismiss" Command="{Binding ActivityConsole.DismissCompletionCommand}" Margin="8,0,0,0" />
+                    <TextBlock Text="{Binding ActivityConsole.CompletionMessage}" FontSize="12" FontWeight="SemiBold"
+                               Foreground="White" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
             <ContentControl Content="{Binding CurrentPageViewModel}"
                             HorizontalContentAlignment="Stretch"
                             VerticalContentAlignment="Stretch" />
         </DockPanel>
     </Grid>
 </Window>
+

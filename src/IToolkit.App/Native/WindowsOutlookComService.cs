@@ -363,9 +363,37 @@ public class WindowsOutlookComService : IOutlookComService
     public bool SetDefaultDeliveryStore(string pstPath)
     {
         if (string.IsNullOrWhiteSpace(pstPath)) return false;
-        DefaultStoreSet = true;
-        LastDefaultStorePath = NormalizePath(pstPath);
-        return true;
+        string target = NormalizePath(pstPath);
+        LastDefaultStorePath = target;
+        DefaultStoreSet = false;
+        if (!IsOutlookAvailable() || !IsRealPstFile(target)) return false;
+
+        // Outlook COM cannot reassign the delivery store of an existing account; report the real state only.
+        return RunOnStaThread(() =>
+        {
+            try
+            {
+                bool wasRunning = IsOutlookProcessRunning();
+                object? appObj = CreateOutlookApp();
+                if (appObj == null) return false;
+                dynamic app = appObj;
+                object nsObj = app.GetNamespace("MAPI");
+                InitializeDefaultStoreProvider(nsObj);
+                string current = NormalizePath((string)((dynamic)nsObj).DefaultStore.FilePath);
+                DefaultStoreSet = string.Equals(current, target, StringComparison.OrdinalIgnoreCase);
+                if (!DefaultStoreSet)
+                {
+                    LastComError = $"Outlook default data file is '{current}'; it cannot be changed through COM. Set '{target}' as default manually in Account Settings > Data Files.";
+                }
+                if (!wasRunning) CloseHeadlessOutlookSession(appObj);
+                return DefaultStoreSet;
+            }
+            catch (Exception ex)
+            {
+                LastComError = ex.ToString();
+                return false;
+            }
+        });
     }
 
     public bool CompactStore(string pstPath)

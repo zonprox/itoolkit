@@ -78,10 +78,19 @@ public class MockOutlookComService : IOutlookComService
         return rules.Count;
     }
 
+    /// <summary>
+    /// When set, simulates Outlook materializing the PST file on disk when a store becomes the default.
+    /// </summary>
+    public IFileSystemService? FileSystem { get; set; }
+
     public bool SetDefaultDeliveryStore(string pstPath)
     {
         DefaultStoreSet = true;
         LastDefaultStorePath = pstPath;
+        if (FileSystem != null && !FileSystem.FileExists(pstPath))
+        {
+            FileSystem.WriteAllBytes(pstPath, new byte[262144]);
+        }
         return true;
     }
 

@@ -45,7 +45,7 @@ public class OfficeWorkflowSeparationE2ETests
         _atomicRegistry = new AtomicRegistryService(_registry, _fileSystem);
         _lockGuard = new ProcessLockGuard(_processRunner, _fileSystem);
         _resourceGuard = new ResourceGuard(_fileSystem);
-        _outlookCom = new MockOutlookComService();
+        _outlookCom = new MockOutlookComService { FileSystem = _fileSystem };
         _logger = new TestActivityLogger();
 
         _outlookService = new OutlookService(

@@ -80,8 +80,8 @@ public class DashboardAndNavigationTests
         {
             await vm.QuickSystemRepairCommand.ExecuteAsync(null);
 
-            Assert.True(consoleVm.IsOpen);
-            Assert.True(requestOpenFired);
+            Assert.False(consoleVm.IsOpen);
+            Assert.False(requestOpenFired);
             Assert.True(consoleVm.ShowCompletionBanner);
             Assert.Equal("Completed", consoleVm.ExecutionStatus);
             healthMock.Verify(h => h.RunDismSfcPipeline(It.IsAny<string?>(), It.IsAny<bool>()), Times.Once);

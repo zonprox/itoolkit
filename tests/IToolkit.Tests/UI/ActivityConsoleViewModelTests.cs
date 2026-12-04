@@ -162,7 +162,7 @@ public class ActivityConsoleViewModelTests : IDisposable
     }
 
     [Fact]
-    public void OperationStarted_SetsIsOpenTrue_UpdatesExecutionStatus_AndRaisesRequestOpen()
+    public void OperationStarted_DoesNotOpenLogPopup_ButTracksRunningOperation()
     {
         var logger = new FakeActivityLogger();
         using var vm = new ActivityConsoleViewModel(logger);
@@ -174,13 +174,18 @@ public class ActivityConsoleViewModelTests : IDisposable
 
         ViewModelBase.RaiseOperationStarted("Quick System Repair");
 
-        Assert.True(vm.IsOpen);
+        Assert.False(vm.IsOpen);
+        Assert.False(requestOpenRaised);
+        Assert.True(vm.IsOperationRunning);
+        Assert.Equal("Quick System Repair", vm.CurrentOperationName);
         Assert.Equal("Executing...", vm.ExecutionStatus);
-        Assert.True(requestOpenRaised);
+
+        ViewModelBase.RaiseOperationFinished("Quick System Repair", true, 0);
+        Assert.False(vm.IsOperationRunning);
     }
 
     [Fact]
-    public async Task OperationExecution_ViaViewModelBase_SetsIsOpenTrue_AndRaisesRequestOpen()
+    public async Task OperationExecution_ViaViewModelBase_DoesNotOpenLogPopup()
     {
         var logger = new FakeActivityLogger();
         using var consoleVm = new ActivityConsoleViewModel(logger);
@@ -193,8 +198,9 @@ public class ActivityConsoleViewModelTests : IDisposable
 
         await operationVm.RunSuccessAsync("Automated PST Pipeline");
 
-        Assert.True(consoleVm.IsOpen);
-        Assert.True(requestOpenRaised);
+        Assert.False(consoleVm.IsOpen);
+        Assert.False(requestOpenRaised);
+        Assert.True(consoleVm.ShowCompletionBanner);
     }
 
     [Fact]

@@ -75,13 +75,27 @@ public class WindowsNetworkService : INetworkService
                safeDesc.Contains("Teredo", StringComparison.OrdinalIgnoreCase) ||
                safeDesc.Contains("ISATAP", StringComparison.OrdinalIgnoreCase) ||
                safeDesc.Contains("6to4", StringComparison.OrdinalIgnoreCase) ||
-               safeDesc.Contains("Npcap Loopback", StringComparison.OrdinalIgnoreCase);
+               safeDesc.Contains("Npcap Loopback", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("Filter", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("Packet Scheduler", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("WFP", StringComparison.OrdinalIgnoreCase) ||
+               safeDesc.Contains("LightWeight", StringComparison.OrdinalIgnoreCase);
     }
 
     public IEnumerable<NetworkAdapterInfo> GetAdapters()
     {
-        return NetworkInterface.GetAllNetworkInterfaces()
-            .Where(nic => !IsHiddenSystemAdapter(nic.NetworkInterfaceType, nic.Name, nic.Description))
+        var all = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(nic => nic.OperationalStatus != OperationalStatus.NotPresent &&
+                          !IsHiddenSystemAdapter(nic.NetworkInterfaceType, nic.Name, nic.Description))
+            .ToList();
+
+        // Drop binding/filter sub-entries such as "Wi-Fi-QoS Packet Scheduler-0000" that extend another adapter's name.
+        var topLevel = all.Where(nic => !all.Any(other =>
+            !ReferenceEquals(other, nic) &&
+            other.Name.Length < nic.Name.Length &&
+            nic.Name.StartsWith(other.Name + "-", StringComparison.OrdinalIgnoreCase)));
+
+        return topLevel
             .OrderByDescending(nic => nic.OperationalStatus == OperationalStatus.Up)
             .ThenBy(nic => nic.Name, StringComparer.OrdinalIgnoreCase)
             .Select(nic =>

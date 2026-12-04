@@ -136,6 +136,10 @@ public class PerformanceOptimizationTests
         Assert.True(WindowsNetworkService.IsHiddenSystemAdapter(
             System.Net.NetworkInformation.NetworkInterfaceType.Ethernet, "Kernel Debug", "Microsoft Kernel Debug Network Adapter"));
 
+        Assert.True(WindowsNetworkService.IsHiddenSystemAdapter(
+            System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211, "Wi-Fi-QoS Packet Scheduler-0000", "Intel(R) Wireless-AC 9462-QoS Packet Scheduler-0000"));
+        Assert.True(WindowsNetworkService.IsHiddenSystemAdapter(
+            System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211, "Wi-Fi-WFP 802.3 MAC Layer LightWeight Filter-0000", "Intel(R) Wireless-AC 9462-WFP 802.3 MAC Layer LightWeight Filter-0000"));
         Assert.False(WindowsNetworkService.IsHiddenSystemAdapter(
             System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211, "Wi-Fi", "Intel(R) Wireless-AC 9462"));
         Assert.False(WindowsNetworkService.IsHiddenSystemAdapter(

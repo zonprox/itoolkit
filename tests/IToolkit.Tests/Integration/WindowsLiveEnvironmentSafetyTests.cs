@@ -210,6 +210,9 @@ public class WindowsLiveEnvironmentSafetyTests : IDisposable
         public Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken = default) =>
             _inner.ComputeSha256Async(MapPath(path), cancellationToken);
         public bool IsFileLocked(string path) => _inner.IsFileLocked(MapPath(path));
+        public bool CreateShortcut(string shortcutPath, string targetPath, string? arguments = null) =>
+            _inner.CreateShortcut(MapPath(shortcutPath), MapPath(targetPath), arguments);
+
         public void CreateSymbolicLink(string linkPath, string targetPath)
         {
             string mappedLink = MapPath(linkPath);
@@ -385,13 +388,22 @@ public class WindowsLiveEnvironmentSafetyTests : IDisposable
             Task.FromResult(DownloadString(url));
     }
 
-    private sealed class StubOutlookComService : IOutlookComService
+    private sealed class StubOutlookComService(IFileSystemService? fileSystem = null) : IOutlookComService
     {
         public bool IsOutlookAvailable() => true;
         public IReadOnlyList<string> GetStoreFolders(string pstPath) => new[] { "Projects", "Clients" };
         public int CloneFolderHierarchy(string sourcePstPath, string targetPstPath, IEnumerable<string>? excludedFolders = null) => 7;
         public int MigrateRules(string sourcePstPath, string targetPstPath) => 4;
-        public bool SetDefaultDeliveryStore(string pstPath) => true;
+        public bool SetDefaultDeliveryStore(string pstPath)
+        {
+            if (fileSystem != null && !fileSystem.FileExists(pstPath))
+            {
+                fileSystem.WriteAllBytes(pstPath, new byte[262144]);
+            }
+
+            return true;
+        }
+
         public bool CompactStore(string pstPath) => true;
     }
 
@@ -934,7 +946,7 @@ public class WindowsLiveEnvironmentSafetyTests : IDisposable
         sandboxReg.CreateKey(mapiProf2);
         sandboxReg.SetValue(mapiProf2, "001e6700", Encoding.ASCII.GetBytes(ansiOstPath + "\0"), RegistryValueKind.Binary);
 
-        var stubCom = new StubOutlookComService();
+        var stubCom = new StubOutlookComService(sandboxFs);
         var outlookService = new OutlookService(sandboxReg, atomicReg, sandboxFs, sandboxLockGuard, sandboxResourceGuard, stubCom, _realLogger);
         var discoveredStores = outlookService.DiscoverDataFiles();
         Assert.Equal(2, discoveredStores.Count);

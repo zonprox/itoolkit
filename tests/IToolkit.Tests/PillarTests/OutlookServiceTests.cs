@@ -141,7 +141,7 @@ public class OutlookServiceTests
     [Fact]
     public void RunNewDefaultPstPipeline_CreatesPst_ClonesFolders_AndSetsDefault()
     {
-        var outlookCom = new MockOutlookComService();
+        var outlookCom = new MockOutlookComService { FileSystem = _fileSystem };
         var service = new OutlookService(_registry, _atomicRegistry, _fileSystem, _lockGuard, _resourceGuard, outlookCom);
 
         string targetPst = @"C:\Users\John\Documents\Outlook Files\NewMain.pst";

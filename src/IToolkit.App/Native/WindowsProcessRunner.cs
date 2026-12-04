@@ -243,6 +243,7 @@ public class WindowsProcessRunner : IProcessRunner
                         if (!p.HasExited)
                         {
                             p.Kill(true);
+                            p.WaitForExit(3000);
                         }
                     }
                     catch { }

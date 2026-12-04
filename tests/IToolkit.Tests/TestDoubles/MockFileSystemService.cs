@@ -213,6 +213,13 @@ public class MockFileSystemService : IFileSystemService
         WriteAllText(linkPath, $"[SYMLINK -> {targetPath}]");
     }
 
+    public bool CreateShortcut(string shortcutPath, string targetPath, string? arguments = null)
+    {
+        CreateDirectory(Path.GetDirectoryName(shortcutPath) ?? string.Empty);
+        WriteAllText(shortcutPath, $"[SHORTCUT -> {targetPath} {arguments}]");
+        return true;
+    }
+
     public string ReadAllText(string path, Encoding? encoding = null)
     {
         byte[] bytes = ReadAllBytes(path);

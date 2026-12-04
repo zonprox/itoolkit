@@ -413,10 +413,21 @@ public class OutlookService : IOutlookService
                 isDefaultSet = _outlookCom.SetDefaultDeliveryStore(targetPstPath);
             }
 
-            // Fallback minimal PST stub if COM service did not materialize the file on disk (e.g. in unit tests)
+            // The PST must be genuinely created by Outlook; never fabricate a stub file or register it as default.
             if (!_fileSystem.FileExists(targetPstPath))
             {
-                _fileSystem.WriteAllBytes(targetPstPath, new byte[1024]);
+                string reason = _outlookCom == null || !_outlookCom.IsOutlookAvailable()
+                    ? "Microsoft Outlook is not available, so the PST could not be created."
+                    : "Outlook did not create the PST file.";
+                _logger?.LogError(nameof(OutlookService), $"New default PST pipeline aborted: {reason} ({targetPstPath})");
+                return new PstPipelineResult(
+                    targetPstPath,
+                    limitRes.Success,
+                    foldersCloned,
+                    rulesMigrated,
+                    false,
+                    false,
+                    reason);
             }
 
             string defaultStoreKey = @"HKCU\Software\Microsoft\Office\16.0\Outlook\Search";
@@ -430,7 +441,7 @@ public class OutlookService : IOutlookService
                 },
                 "Set default delivery store path");
 
-            bool pipelineSuccess = limitRes.Success && atomicRes.Success && isDefaultSet;
+            bool pipelineSuccess = limitRes.Success && atomicRes.Success;
             return new PstPipelineResult(
                 targetPstPath,
                 limitRes.Success,
@@ -438,7 +449,7 @@ public class OutlookService : IOutlookService
                 rulesMigrated,
                 isDefaultSet && atomicRes.Success,
                 pipelineSuccess,
-                "New default PST pipeline completed.");
+                isDefaultSet ? "New default PST pipeline completed." : "PST created, folders and rules migrated, but Outlook did not make it the default data file. Set it manually in Account Settings > Data Files.");
         }
         finally
         {
@@ -510,9 +521,24 @@ public class OutlookService : IOutlookService
 
             if (isOst)
             {
-                _fileSystem.DeleteFile(sourceFilePath);
-                _fileSystem.CreateSymbolicLink(sourceFilePath, destinationFilePath);
-                symlinkCreated = true;
+                // Keep the original until the link is confirmed so a failed symlink never loses the only OST copy.
+                string backupSource = sourceFilePath + ".iToolKit.bak";
+                _fileSystem.MoveFile(sourceFilePath, backupSource);
+                try
+                {
+                    _fileSystem.CreateSymbolicLink(sourceFilePath, destinationFilePath);
+                    symlinkCreated = true;
+                    _fileSystem.DeleteFile(backupSource);
+                }
+                catch
+                {
+                    if (!_fileSystem.FileExists(sourceFilePath))
+                    {
+                        _fileSystem.MoveFile(backupSource, sourceFilePath);
+                    }
+
+                    throw;
+                }
             }
             else
             {

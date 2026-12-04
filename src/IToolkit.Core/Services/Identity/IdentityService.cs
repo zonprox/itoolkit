@@ -46,6 +46,37 @@ public class IdentityService : IIdentityService
                username.Equals("WDAGUtilityAccount", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Quotes a command-line argument for net.exe and rejects control characters (argument injection guard).</summary>
+    private static string QuoteArg(string value)
+    {
+        if (value.Any(c => char.IsControl(c)))
+        {
+            throw new ArgumentException("Argument contains control characters.", nameof(value));
+        }
+
+        string escaped = value.Replace("\"", "\\\"");
+        int trailing = escaped.Length - escaped.TrimEnd('\\').Length;
+        if (trailing > 0)
+        {
+            escaped += new string('\\', trailing);
+        }
+
+        return $"\"{escaped}\"";
+    }
+
+    /// <summary>Resolves the real SID for a local account name; returns empty when it cannot be resolved.</summary>
+    private static string ResolveSidOrEmpty(string accountName)
+    {
+        try
+        {
+            return new System.Security.Principal.NTAccount(accountName)
+                .Translate(typeof(System.Security.Principal.SecurityIdentifier)).Value;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
     public IReadOnlyList<LocalAccountItem> GetLocalAccounts()
     {
         _logger?.LogInfo(nameof(IdentityService), "Enumerating local Windows accounts...");
@@ -101,9 +132,10 @@ public class IdentityService : IIdentityService
                             continue;
                         }
 
-                        bool isBuiltInAdmin = u.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
-                        string mockSid = isBuiltInAdmin ? "S-1-5-21-123456789-123456789-123456789-500" : $"S-1-5-21-123456789-123456789-123456789-{1000 + list.Count}";
-                        list.Add(new LocalAccountItem(u, mockSid, true, false, isBuiltInAdmin, isBuiltInAdmin));
+                        string realSid = ResolveSidOrEmpty(u);
+                        bool isBuiltInAdmin = realSid.EndsWith("-500", StringComparison.Ordinal) ||
+                                              (realSid.Length == 0 && u.Equals("Administrator", StringComparison.OrdinalIgnoreCase));
+                        list.Add(new LocalAccountItem(u, realSid, true, false, isBuiltInAdmin, isBuiltInAdmin));
                     }
                 }
             }
@@ -124,7 +156,7 @@ public class IdentityService : IIdentityService
         var admin = GetBuiltInAdministrator();
         string adminName = admin?.Username ?? "Administrator";
 
-        var res = _processRunner.Run("net.exe", $"user \"{adminName}\" /active:yes");
+        var res = _processRunner.Run("net.exe", $"user {QuoteArg(adminName)} /active:yes");
         return res.ExitCode == 0;
     }
 
@@ -134,7 +166,7 @@ public class IdentityService : IIdentityService
         var admin = GetBuiltInAdministrator();
         string adminName = admin?.Username ?? "Administrator";
 
-        var res = _processRunner.Run("net.exe", $"user \"{adminName}\" \"{newPassword}\"");
+        var res = _processRunner.Run("net.exe", $"user {QuoteArg(adminName)} {QuoteArg(newPassword)}");
         return res.ExitCode == 0;
     }
 
@@ -144,10 +176,10 @@ public class IdentityService : IIdentityService
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
         _logger?.LogInfo(nameof(IdentityService), $"Creating local account '{username}' (Admin={addToAdminGroup})...");
-        string args = $"user \"{username}\" \"{password}\" /add";
+        string args = $"user {QuoteArg(username)} {QuoteArg(password)} /add";
         if (!string.IsNullOrWhiteSpace(description))
         {
-            args += $" /comment:\"{description}\"";
+            args += $" /comment:{QuoteArg(description)}";
         }
 
         var res = _processRunner.Run("net.exe", args);
@@ -155,7 +187,7 @@ public class IdentityService : IIdentityService
 
         if (addToAdminGroup)
         {
-            _processRunner.Run("net.exe", $"localgroup Administrators \"{username}\" /add");
+            _processRunner.Run("net.exe", $"localgroup Administrators {QuoteArg(username)} /add");
         }
 
         return true;
@@ -165,7 +197,7 @@ public class IdentityService : IIdentityService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
         _logger?.LogInfo(nameof(IdentityService), $"Unlocking local account '{username}'...");
-        var res = _processRunner.Run("net.exe", $"user \"{username}\" /active:yes");
+        var res = _processRunner.Run("net.exe", $"user {QuoteArg(username)} /active:yes");
         return res.ExitCode == 0;
     }
 
@@ -174,7 +206,7 @@ public class IdentityService : IIdentityService
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
         string flag = enabled ? "yes" : "no";
         _logger?.LogInfo(nameof(IdentityService), $"Setting local account '{username}' active={flag}...");
-        var res = _processRunner.Run("net.exe", $"user \"{username}\" /active:{flag}");
+        var res = _processRunner.Run("net.exe", $"user {QuoteArg(username)} /active:{flag}");
         return res.ExitCode == 0;
     }
 
@@ -184,8 +216,7 @@ public class IdentityService : IIdentityService
         ArgumentException.ThrowIfNullOrWhiteSpace(newPassword);
 
         _logger?.LogInfo(nameof(IdentityService), $"Resetting password for user '{username}'...");
-        string escapedPassword = newPassword.Replace("\"", "\\\"");
-        var res = _processRunner.Run("net.exe", $"user \"{username}\" \"{escapedPassword}\"");
+        var res = _processRunner.Run("net.exe", $"user {QuoteArg(username)} {QuoteArg(newPassword)}");
         if (res.ExitCode != 0)
         {
             _logger?.LogError(nameof(IdentityService), $"Failed to reset password for user '{username}'. Exit code: {res.ExitCode}. Error: {res.StandardError}");
@@ -266,7 +297,7 @@ public class IdentityService : IIdentityService
         }
 
         // 1. Delete from SAM
-        var delRes = _processRunner.Run("net.exe", $"user \"{cleanName}\" /delete");
+        var delRes = _processRunner.Run("net.exe", $"user {QuoteArg(cleanName)} /delete");
 
         // 2. Delete Profile Directory if present (asserting not a system root)
         string profileDir = $@"C:\Users\{cleanName}";
@@ -323,7 +354,7 @@ public class IdentityService : IIdentityService
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
 
         _logger?.LogInfo(nameof(IdentityService), $"Querying domain user '{username}'@{domain}...");
-        var res = _processRunner.Run("net.exe", $"user \"{username}\" /domain");
+        var res = _processRunner.Run("net.exe", $"user {QuoteArg(username)} /domain");
         if (res.ExitCode != 0) return null;
 
         bool isLocked = res.StandardOutput.Contains("Account active               Locked", StringComparison.OrdinalIgnoreCase);
@@ -343,7 +374,7 @@ public class IdentityService : IIdentityService
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
 
         _logger?.LogInfo(nameof(IdentityService), $"Unlocking domain user '{username}'@{domain}...");
-        var res = _processRunner.Run("net.exe", $"user \"{username}\" /active:yes /domain");
+        var res = _processRunner.Run("net.exe", $"user {QuoteArg(username)} /active:yes /domain");
         return res.ExitCode == 0;
     }
 
@@ -366,7 +397,8 @@ public class IdentityService : IIdentityService
             return rc == 0;
         }
 
-        return true;
+        _logger?.LogError(nameof(IdentityService), "Domain join failed: WMI is unavailable.");
+        return false;
     }
 
     public bool DisjoinDomain(string workgroupName = "WORKGROUP")
@@ -398,6 +430,7 @@ public class IdentityService : IIdentityService
             return rc == 0;
         }
 
-        return true;
+        _logger?.LogError(nameof(IdentityService), "Domain disjoin failed: WMI is unavailable.");
+        return false;
     }
 }

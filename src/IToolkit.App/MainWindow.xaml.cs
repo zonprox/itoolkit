@@ -19,6 +19,14 @@ public partial class MainWindow : Window
         _viewModel.ActivityConsole.RequestOpen += ShowLogWindow;
         _viewModel.ActivityConsole.RequestClose += CloseLogWindow;
 
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.IsNavRailExpanded))
+            {
+                NavColumn.Width = new GridLength(_viewModel.IsNavRailExpanded ? 185 : 56);
+            }
+        };
+
         Loaded += async (_, _) => await _viewModel.RunSystemScanAsync();
     }
 

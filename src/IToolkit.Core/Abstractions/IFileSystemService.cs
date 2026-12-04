@@ -23,6 +23,9 @@ public interface IFileSystemService
     Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken = default);
     bool IsFileLocked(string path);
     void CreateSymbolicLink(string linkPath, string targetPath);
+
+    /// <summary>Creates a genuine Windows .lnk shortcut file.</summary>
+    bool CreateShortcut(string shortcutPath, string targetPath, string? arguments = null);
     string ReadAllText(string path, Encoding? encoding = null);
     void WriteAllText(string path, string contents, Encoding? encoding = null);
     byte[] ReadAllBytes(string path);
